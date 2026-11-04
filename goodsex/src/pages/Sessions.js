@@ -1,0 +1,163 @@
+import React, { useMemo, useState } from "react";
+import { Stars, Cover } from "../components/ui";
+import { DEFAULT_SHELVES, shelfLabel } from "../constants";
+import { fmtDate, href, go, avg, countBy, tsMillis } from "../utils";
+
+export default function Sessions({ ctx, q }) {
+  const { entries, me, partner, name, rating, loading } = ctx;
+  const shelf = q.get("shelf") || "all";
+  const tag = q.get("tag");
+  const search = (q.get("q") || "").toLowerCase();
+  const [sort, setSort] = useState({ key: "date", dir: -1 });
+
+  const allShelves = useMemo(() => {
+    const ids = new Set(DEFAULT_SHELVES.map((s) => s.id));
+    entries.forEach((e) => (e.shelves || []).forEach((s) => ids.add(s)));
+    return [...ids];
+  }, [entries]);
+
+  const topTags = useMemo(() => countBy(entries, (e) => e.tags || []).slice(0, 20), [entries]);
+
+  const ratingsFor = (e) => {
+    const mine = rating(e.id, me)?.stars || 0;
+    const theirs = partner ? rating(e.id, partner)?.stars || 0 : 0;
+    return { mine, theirs, avg: avg([mine, theirs]) || 0 };
+  };
+
+  let list = entries;
+  if (shelf === "unreviewed") list = list.filter((e) => !(e.reviewedBy || {})[me]);
+  else if (shelf !== "all") list = list.filter((e) => (e.shelves || []).includes(shelf));
+  if (tag) list = list.filter((e) => (e.tags || []).includes(tag));
+  if (search) {
+    list = list.filter((e) =>
+      [e.title, e.location, e.notes, ...(e.tags || [])].join(" ").toLowerCase().includes(search)
+    );
+  }
+
+  const keyFns = {
+    title: (e) => (e.title || "").toLowerCase(),
+    date: (e) => e.date || "",
+    location: (e) => (e.location || "").toLowerCase(),
+    avg: (e) => ratingsFor(e).avg,
+    mine: (e) => ratingsFor(e).mine,
+    theirs: (e) => ratingsFor(e).theirs,
+    added: (e) => tsMillis(e.createdAt),
+  };
+  list = [...list].sort((a, b) => {
+    const ka = keyFns[sort.key](a), kb = keyFns[sort.key](b);
+    return ka < kb ? -sort.dir : ka > kb ? sort.dir : 0;
+  });
+
+  const th = (key, label) => (
+    <th onClick={() => setSort((s) => ({ key, dir: s.key === key ? -s.dir : key === "title" || key === "location" ? 1 : -1 }))}>
+      {label}{sort.key === key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
+    </th>
+  );
+
+  const shelfHref = (s) => href(`/sessions${s === "all" ? "" : `?shelf=${s}`}`);
+  const count = (s) =>
+    s === "all" ? entries.length
+    : s === "unreviewed" ? entries.filter((e) => !(e.reviewedBy || {})[me]).length
+    : entries.filter((e) => (e.shelves || []).includes(s)).length;
+
+  let heading = "All";
+  if (shelf === "unreviewed") heading = "Awaiting your review";
+  else if (shelf !== "all") heading = shelfLabel(shelf);
+
+  return (
+    <div className="cols-side">
+      <aside>
+        <h3 className="section-title">Bookshelves</h3>
+        <ul className="side-list">
+          {["all", "unreviewed", ...allShelves].map((s) => (
+            <li key={s} className={shelf === s && !tag ? "active" : ""}>
+              <a href={shelfHref(s)}>{s === "all" ? "All" : s === "unreviewed" ? "Awaiting your review" : shelfLabel(s)}</a>
+              <span className="muted">({count(s)})</span>
+            </li>
+          ))}
+        </ul>
+
+        {topTags.length > 0 && (
+          <>
+            <h3 className="section-title">Tags</h3>
+            <div className="row-wrap">
+              {topTags.map(([t, n]) => (
+                <a key={t} className={"chip" + (tag === t ? " on" : "")} href={href(tag === t ? "/sessions" : `/sessions?tag=${encodeURIComponent(t)}`)}>
+                  {t} <span style={{ opacity: 0.6 }}>{n}</span>
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+      </aside>
+
+      <section>
+        <div className="row mb16">
+          <h1>
+            My Sessions <span className="muted" style={{ fontWeight: 300 }}>›</span> {heading}
+          </h1>
+        </div>
+        {(tag || search) && (
+          <div className="row mb16 small">
+            {tag && <span className="chip static">tag: {tag}</span>}
+            {search && <span className="chip static">search: "{q.get("q")}"</span>}
+            <a href={href("/sessions")}>clear</a>
+          </div>
+        )}
+
+        {loading ? (
+          <p className="muted">Loading…</p>
+        ) : list.length === 0 ? (
+          <p className="muted">Nothing here yet. <a href={href("/log")}>Log a session</a>.</p>
+        ) : (
+          <table className="gs-table">
+            <thead>
+              <tr>
+                <th style={{ cursor: "default" }}>cover</th>
+                {th("title", "title")}
+                {th("date", "date")}
+                {th("location", "where")}
+                {th("avg", "avg rating")}
+                {th("mine", "my rating")}
+                {partner && th("theirs", `${name(partner).toLowerCase()}'s rating`)}
+                <th style={{ cursor: "default" }}>shelves</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((e) => {
+                const r = ratingsFor(e);
+                const theyReviewed = partner && (e.reviewedBy || {})[partner];
+                const iReviewed = (e.reviewedBy || {})[me];
+                return (
+                  <tr key={e.id}>
+                    <td><Cover entry={e} w={34} /></td>
+                    <td><a className="link-brown" href={href(`/s/${e.id}`)}>{e.title}</a></td>
+                    <td className="muted" style={{ whiteSpace: "nowrap" }}>{fmtDate(e.date)}</td>
+                    <td>{e.location}</td>
+                    <td>{r.avg ? r.avg.toFixed(1) : <span className="muted">—</span>}</td>
+                    <td>
+                      {r.mine ? <Stars value={r.mine} size={13} />
+                        : <button className="link small" onClick={() => go(`/s/${e.id}`)}>rate</button>}
+                    </td>
+                    {partner && (
+                      <td>
+                        {r.theirs ? <Stars value={r.theirs} size={13} />
+                          : theyReviewed && !iReviewed ? <span className="muted small">sealed</span>
+                          : <span className="muted small">—</span>}
+                      </td>
+                    )}
+                    <td className="small">
+                      {(e.shelves || []).map((s) => (
+                        <a key={s} className="tag-link" href={href(`/sessions?shelf=${s}`)}>{shelfLabel(s).toLowerCase()}</a>
+                      ))}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}

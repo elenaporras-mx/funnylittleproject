@@ -1,0 +1,179 @@
+import React, { useState } from "react";
+import { signOut } from "firebase/auth";
+import { auth } from "../firebase";
+import { setMemberName, setGoal, saveUserSettings, selfDestruct } from "../data";
+import { setPin, checkPin } from "../pin";
+
+const CONFIRM_PHRASE = "delete everything";
+
+export default function Settings({ ctx }) {
+  const { me, partner, name, space, userDoc, notify } = ctx;
+  const year = new Date().getFullYear();
+
+  return (
+    <div style={{ maxWidth: 640 }}>
+      <h1 className="mb16">Settings</h1>
+
+      <Section title="Profile">
+        <NameForm me={me} current={name(me)} notify={notify} />
+      </Section>
+
+      <Section title={`${year} challenge`}>
+        <GoalForm year={year} current={space.goals?.[String(year)]} notify={notify} />
+      </Section>
+
+      <Section title="PIN & auto-lock">
+        <LockPrefs me={me} userDoc={userDoc} notify={notify} />
+        <ChangePin me={me} userDoc={userDoc} notify={notify} />
+        <p className="muted small mt16">
+          Tip: press <b>Esc</b> twice anywhere to lock instantly.
+        </p>
+      </Section>
+
+      <Section title="Account">
+        <button className="btn" onClick={() => signOut(auth)}>Sign out</button>
+      </Section>
+
+      <SelfDestruct me={me} partner={partner} userDoc={userDoc} partnerName={partner ? name(partner) : "your partner"} />
+    </div>
+  );
+}
+
+function Section({ title, children }) {
+  return (
+    <div className="mb16 mt24">
+      <h3 className="section-title">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+function NameForm({ me, current, notify }) {
+  const [v, setV] = useState(current);
+  return (
+    <form className="row" onSubmit={async (e) => { e.preventDefault(); if (!v.trim()) return; await setMemberName(me, v.trim()); notify("Name updated"); }}>
+      <input className="input" style={{ maxWidth: 240 }} value={v} onChange={(e) => setV(e.target.value)} maxLength={24} />
+      <button className="btn btn-sm" disabled={!v.trim() || v.trim() === current}>Save</button>
+    </form>
+  );
+}
+
+function GoalForm({ year, current, notify }) {
+  const [v, setV] = useState(current || 52);
+  return (
+    <form className="row" onSubmit={async (e) => { e.preventDefault(); await setGoal(year, Math.max(1, Number(v) || 1)); notify("Goal saved"); }}>
+      <input className="input" type="number" min={1} style={{ width: 100 }} value={v} onChange={(e) => setV(e.target.value)} />
+      <span className="muted small">sessions this year</span>
+      <button className="btn btn-sm">Save</button>
+    </form>
+  );
+}
+
+function LockPrefs({ me, userDoc, notify }) {
+  const minutes = userDoc?.lockMinutes ?? 5;
+  const onBlur = userDoc?.lockOnBlur ?? true;
+  return (
+    <div>
+      <div className="row mb8">
+        <span className="small" style={{ width: 170 }}>Lock after idle for</span>
+        <select className="select" style={{ width: 130 }} value={minutes}
+          onChange={async (e) => { await saveUserSettings(me, { lockMinutes: Number(e.target.value) }); notify("Saved"); }}>
+          {[1, 2, 5, 10, 15, 30].map((n) => <option key={n} value={n}>{n} minute{n > 1 ? "s" : ""}</option>)}
+        </select>
+      </div>
+      <label className="row small" style={{ cursor: "pointer" }}>
+        <input type="checkbox" checked={onBlur}
+          onChange={async (e) => { await saveUserSettings(me, { lockOnBlur: e.target.checked }); notify("Saved"); }} />
+        Lock when I switch tabs or minimize the window
+      </label>
+    </div>
+  );
+}
+
+function ChangePin({ me, userDoc, notify }) {
+  const [cur, setCur] = useState("");
+  const [next, setNext] = useState("");
+  const [err, setErr] = useState("");
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setErr("");
+    if (!(await checkPin(me, userDoc, cur))) { setErr("Current PIN is wrong."); return; }
+    if (!/^\d{4,6}$/.test(next)) { setErr("New PIN must be 4–6 digits."); return; }
+    await setPin(me, next);
+    setCur(""); setNext("");
+    notify("PIN changed");
+  };
+
+  return (
+    <form className="mt16" onSubmit={submit}>
+      <div className="small bold mb8" style={{ color: "var(--brown)" }}>Change PIN</div>
+      <div className="row">
+        <input className="input" style={{ width: 130 }} type="password" inputMode="numeric" placeholder="current" value={cur} onChange={(e) => setCur(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+        <input className="input" style={{ width: 130 }} type="password" inputMode="numeric" placeholder="new (4–6)" value={next} onChange={(e) => setNext(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+        <button className="btn btn-sm" disabled={!cur || !next}>Change</button>
+      </div>
+      {err && <div className="error">{err}</div>}
+    </form>
+  );
+}
+
+function SelfDestruct({ me, partner, userDoc, partnerName }) {
+  const [open, setOpen] = useState(false);
+  const [phrase, setPhrase] = useState("");
+  const [pin, setPinVal] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const armed = phrase.trim().toLowerCase() === CONFIRM_PHRASE && pin.length >= 4;
+
+  const go = async (e) => {
+    e.preventDefault();
+    setErr("");
+    if (!(await checkPin(me, userDoc, pin))) { setErr("Wrong PIN."); return; }
+    setBusy(true);
+    try {
+      await selfDestruct([me, partner].filter(Boolean));
+      try { sessionStorage.clear(); localStorage.clear(); } catch (_) {}
+      window.location.hash = "";
+      await signOut(auth);
+    } catch (ex) {
+      setBusy(false);
+      setErr("Something failed partway through. Run it again to finish the job.");
+    }
+  };
+
+  return (
+    <div className="mt32">
+      <h3 className="section-title" style={{ color: "var(--danger)", borderColor: "#e5b3ae" }}>Danger zone</h3>
+      <div className="danger-zone">
+        <div className="bold" style={{ color: "var(--danger)" }}>Self-destruct</div>
+        <p className="small mt8">
+          Permanently deletes <b>everything</b> for both of you: every session, review, comment, Want to Try item,
+          goal, name, and both PINs. {partnerName} won't be notified; next time they open goodsex it'll just be empty.
+          Your logins still work. There is no undo.
+        </p>
+        {!open ? (
+          <button className="btn btn-danger mt8" onClick={() => setOpen(true)}>Self-destruct…</button>
+        ) : (
+          <form onSubmit={go} className="mt8">
+            <div className="field">
+              <label className="label">Type <code>{CONFIRM_PHRASE}</code></label>
+              <input className="input" value={phrase} onChange={(e) => setPhrase(e.target.value)} autoComplete="off" />
+            </div>
+            <div className="field">
+              <label className="label">Your PIN</label>
+              <input className="input" style={{ width: 140 }} type="password" inputMode="numeric" value={pin}
+                onChange={(e) => setPinVal(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+            </div>
+            <div className="row">
+              <button className="btn btn-danger" disabled={!armed || busy}>{busy ? "Deleting…" : "Delete everything, permanently"}</button>
+              <button type="button" className="btn" onClick={() => { setOpen(false); setPhrase(""); setPinVal(""); }}>Cancel</button>
+            </div>
+            {err && <div className="error">{err}</div>}
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,56 @@
+rules_version = '2';
+
+// goodsex — Firestore security rules
+//
+// This is the real security boundary. Only the two UIDs below can read or
+// write anything. Replace both placeholders with the UIDs from
+// Firebase Console → Authentication → Users after creating both accounts.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isMember() {
+      return request.auth != null
+        && request.auth.uid in ['FnVbAY9VDgPKC4KsUfTNnUCngk52', 'NvyF0cuDYUWVWznVyUBfmxGgWP72'];
+    }
+
+    // Shared settings: display names, yearly goals
+    match /meta/{docId} {
+      allow read, write: if isMember();
+    }
+
+    // Per-person private settings (PIN hash, lock prefs).
+    // Only you can read yours; either of you can delete (self-destruct).
+    match /users/{uid} {
+      allow read, write: if isMember() && request.auth.uid == uid;
+      allow delete: if isMember();
+    }
+
+    match /entries/{entryId} {
+      allow read, write: if isMember();
+
+      // Blind reviews: you can always read your own. You can read your
+      // partner's only once your own review exists for this entry.
+      match /reviews/{uid} {
+        allow get: if isMember() && (
+          request.auth.uid == uid ||
+          exists(/databases/$(database)/documents/entries/$(entryId)/reviews/$(request.auth.uid))
+        );
+        allow create, update: if isMember()
+          && request.auth.uid == uid
+          && request.resource.data.uid == uid;
+        allow delete: if isMember();
+      }
+
+      match /comments/{commentId} {
+        allow read: if isMember();
+        allow create: if isMember() && request.resource.data.by == request.auth.uid;
+        allow update, delete: if isMember();
+      }
+    }
+
+    match /wants/{wantId} {
+      allow read, write: if isMember();
+    }
+  }
+}
