@@ -11,7 +11,7 @@ service cloud.firestore {
 
     function isMember() {
       return request.auth != null
-        && request.auth.uid in ['7rNHFpo0e5a9x8EAX3xAejtZTKN2', 'YFF4umNH5ZeD3G89hVQMN7uQ4dR2'];
+        && request.auth.uid in ['ssGdTF3E8uOI1a2S6Jg7TIxSuZG2', 'GG5p0YGDI4fGEaOaaM8SNB99mrF2'];
     }
 
     // Shared settings: display names, yearly goals
