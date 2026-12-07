@@ -33,55 +33,51 @@ const LAYERS = [
   { y: 372, amp: 36, phase: 1, seg: 700, grad: "satinB", dur: 58 },
 ];
 
-function Fold({ id, hi, op }) {
-  return (
-    <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stopColor="#2b7558" />
-      <stop offset="0.06" stopColor={hi} stopOpacity={op} />
-      <stop offset="0.16" stopColor="#1c5a44" />
-      <stop offset="0.5" stopColor="#0f3a2b" />
-      <stop offset="1" stopColor="#08241a" />
-    </linearGradient>
-  );
-}
+// Each fold is its own small <svg> inside its own HTML layer. Moving HTML
+// layers with CSS transforms is done by the graphics card, so the billow and
+// drift stay smooth even full-screen (one big SVG had to be repainted every frame).
+const FOLDS = {
+  A: { hi: "#a7dcc0", op: 0.5 },
+  B: { hi: "#82c4a4", op: 0.42 },
+  C: { hi: "#c4ead5", op: 0.36 },
+};
 
 let satinId = 0;
 
 export function Satin({ animated = false, className = "" }) {
   const [p] = useState(() => `s${++satinId}`);
   return (
-    <svg className={"satin " + (animated ? "satin-animated " : "") + className}
-      viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${p}base`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#0a2a1f" />
-          <stop offset="1" stopColor="#123f2f" />
-        </linearGradient>
-        <Fold id={`${p}A`} hi="#a7dcc0" op="0.55" />
-        <Fold id={`${p}B`} hi="#7fc3a2" op="0.45" />
-        <Fold id={`${p}C`} hi="#c4ead5" op="0.4" />
-        <linearGradient id={`${p}sheen`} x1="0" y1="0" x2="1" y2="0.6">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-          <stop offset="0.45" stopColor="#ffffff" stopOpacity="0.07" />
-          <stop offset="0.55" stopColor="#ffffff" stopOpacity="0" />
-        </linearGradient>
-        <filter id={`${p}soft`} x="-5%" y="-5%" width="110%" height="110%">
-          <feGaussianBlur stdDeviation="1.6" />
-        </filter>
-      </defs>
-      <rect width={W} height={H} fill={`url(#${p}base)`} />
-      <g transform={`rotate(-8 ${W / 2} ${H / 2}) scale(1.15)`} style={{ transformOrigin: "center" }} filter={`url(#${p}soft)`}>
-        {LAYERS.map((l, i) => (
-          <g key={i} className="satin-layer" style={{ animationDuration: `${l.dur}s`, animationDirection: i % 2 ? "reverse" : "normal" }}>
-            {/* billow: the one-time "shaking out the blanket" ripple on page load */}
-            <g className="satin-billow" style={{ "--i": i }}>
-              <path d={wavePath(l.y, l.amp, l.phase, l.seg)} fill={`url(#${p}${l.grad.slice(-1)})`} />
-            </g>
-          </g>
-        ))}
-      </g>
-      <rect width={W} height={H} fill={`url(#${p}sheen)`} />
-    </svg>
+    <div className={"satin " + (animated ? "satin-animated " : "") + className} aria-hidden="true">
+      <div className="satin-tilt">
+        {LAYERS.map((l, i) => {
+          const f = FOLDS[l.grad.slice(-1)];
+          const gid = `${p}g${i}`;
+          return (
+            <div key={i} className="satin-layer"
+              style={{ animationDuration: `${l.dur}s`, animationDirection: i % 2 ? "reverse" : "normal", zIndex: i }}>
+              {/* billow: the one-time "shaking out the blanket" ripple on page load */}
+              <div className="satin-billow" style={{ "--i": i }}>
+                <svg viewBox={`0 0 ${W * 2} ${H}`} preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stopColor="#2b7558" />
+                      <stop offset="0.035" stopColor={f.hi} stopOpacity={f.op * 0.6} />
+                      <stop offset="0.07" stopColor={f.hi} stopOpacity={f.op} />
+                      <stop offset="0.13" stopColor="#2a6f53" />
+                      <stop offset="0.22" stopColor="#1a5440" />
+                      <stop offset="0.5" stopColor="#0f3a2b" />
+                      <stop offset="1" stopColor="#08241a" />
+                    </linearGradient>
+                  </defs>
+                  <path d={wavePath(l.y, l.amp, l.phase, l.seg)} fill={`url(#${gid})`} />
+                </svg>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="satin-sheen" />
+    </div>
   );
 }
 

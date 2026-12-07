@@ -149,7 +149,7 @@ h3 { font-size: 19px; font-weight: 700; }
 .ink-text .ink-bold { font-weight: 700; paint-order: stroke fill; stroke-linejoin: round; }
 .ink-text.go .ink-bold { animation: ink-draw 2.4s cubic-bezier(.55,.1,.35,1) var(--ink-delay, 0ms) forwards,
                                     ink-fill-bold 1.1s calc(var(--ink-delay, 0ms) + 1.5s) ease forwards; }
-@keyframes ink-fill-bold { to { fill-opacity: 1; stroke-width: 1.6; } }
+@keyframes ink-fill-bold { to { fill-opacity: 1; stroke-width: 0.75; } }
 @keyframes ink-draw { to { stroke-dashoffset: 0; } }
 @keyframes ink-fill { to { fill-opacity: 1; stroke-width: 0.2; } }
 .ink-blots circle { fill: currentColor; opacity: 0; transform-box: fill-box; transform-origin: center; animation: blot 1.6s calc(var(--ink-delay, 0ms) + 1.2s) ease-out forwards; }
@@ -159,29 +159,55 @@ h3 { font-size: 19px; font-weight: 700; }
 
 /* ---------- satin ---------- */
 
-.satin { display: block; }
-.satin-layer { will-change: transform; }
+.satin { position: relative; overflow: hidden; background: linear-gradient(135deg, #0a2a1f, #123f2f); }
+.satin-tilt { position: absolute; inset: -18% -12%; transform: rotate(-8deg); }
+.satin-layer { position: absolute; top: 0; left: 0; width: 200%; height: 100%; will-change: transform; }
+.satin-billow { position: absolute; inset: 0; transform-origin: 50% 100%; will-change: transform, opacity; }
+.satin-billow svg { display: block; width: 100%; height: 100%; }
+.satin-sheen { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 38%, rgba(255,255,255,0.07) 47%, transparent 56%); }
 .satin-animated .satin-layer { animation-name: satin-drift; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
-@keyframes satin-drift { 0% { transform: translateX(0); } 50% { transform: translateX(-360px); } 100% { transform: translateX(0); } }
-/* page-load intro: blanket shaken out, ripples settle back to front */
-.satin-billow { transform-box: view-box; transform-origin: 50% 100%; }
+@keyframes satin-drift { 0% { transform: translate3d(0,0,0); } 50% { transform: translate3d(-12.5%,0,0); } 100% { transform: translate3d(0,0,0); } }
+/* page-load intro: blanket shaken out, ripples settle back to front.
+   One continuous damped swing (sampled, linear timing) so it never stutters. */
 .gate.intro .satin-billow {
-  animation: billow 2.3s cubic-bezier(.3,.7,.25,1) both;
-  animation-delay: calc(var(--since) + var(--i) * 70ms);
+  animation: billow 4.6s linear both;
+  animation-delay: calc(var(--since) + var(--i) * 150ms);
 }
 @keyframes billow {
-  0%   { transform: translateY(-260px) scaleY(1.9) skewX(6deg); }
-  28%  { transform: translateY(70px) scaleY(0.62) skewX(-4deg); }
-  50%  { transform: translateY(-34px) scaleY(1.22) skewX(2deg); }
-  70%  { transform: translateY(14px) scaleY(0.92) skewX(-1deg); }
-  86%  { transform: translateY(-5px) scaleY(1.03); }
-  100% { transform: none; }
+  0.0% { transform: translate3d(0,-38.00%,0) scaleY(1.1368); opacity: 0.000; }
+  4.2% { transform: translate3d(0,-32.74%,0) scaleY(1.0631); opacity: 0.298; }
+  8.3% { transform: translate3d(0,-24.28%,0) scaleY(0.9933); opacity: 0.595; }
+  12.5% { transform: translate3d(0,-14.22%,0) scaleY(0.9360); opacity: 0.893; }
+  16.7% { transform: translate3d(0,-4.13%,0) scaleY(0.8967); opacity: 1.000; }
+  20.8% { transform: translate3d(0,4.65%,0) scaleY(0.8773); opacity: 1.000; }
+  25.0% { transform: translate3d(0,11.17%,0) scaleY(0.8772); opacity: 1.000; }
+  29.2% { transform: translate3d(0,14.97%,0) scaleY(0.8926); opacity: 1.000; }
+  33.3% { transform: translate3d(0,16.06%,0) scaleY(0.9185); opacity: 1.000; }
+  37.5% { transform: translate3d(0,14.83%,0) scaleY(0.9493); opacity: 1.000; }
+  41.7% { transform: translate3d(0,11.95%,0) scaleY(0.9794); opacity: 1.000; }
+  45.8% { transform: translate3d(0,8.19%,0) scaleY(1.0049); opacity: 1.000; }
+  50.0% { transform: translate3d(0,4.31%,0) scaleY(1.0229); opacity: 1.000; }
+  54.2% { transform: translate3d(0,0.94%,0) scaleY(1.0326); opacity: 1.000; }
+  58.3% { transform: translate3d(0,-1.54%,0) scaleY(1.0346); opacity: 1.000; }
+  62.5% { transform: translate3d(0,-2.97%,0) scaleY(1.0308); opacity: 1.000; }
+  66.7% { transform: translate3d(0,-3.42%,0) scaleY(1.0235); opacity: 1.000; }
+  70.8% { transform: translate3d(0,-3.11%,0) scaleY(1.0152); opacity: 1.000; }
+  75.0% { transform: translate3d(0,-2.37%,0) scaleY(1.0077); opacity: 1.000; }
+  79.2% { transform: translate3d(0,-1.50%,0) scaleY(1.0023); opacity: 1.000; }
+  83.3% { transform: translate3d(0,-0.75%,0) scaleY(0.9993); opacity: 1.000; }
+  87.5% { transform: translate3d(0,-0.25%,0) scaleY(0.9984); opacity: 1.000; }
+  91.7% { transform: translate3d(0,-0.02%,0) scaleY(0.9989); opacity: 1.000; }
+  95.8% { transform: translate3d(0,0.02%,0) scaleY(0.9996); opacity: 1.000; }
+  100.0% { transform: translate3d(0,0.00%,0) scaleY(1.0000); opacity: 1.000; }
 }
+/* logo and card fade in together once the satin has mostly settled */
 .gate.intro .gate-inner > :not(.ink-wordmark) {
-  animation: card-in 0.8s cubic-bezier(.2,.8,.2,1) both;
-  animation-delay: calc(var(--since) + 2700ms);
+  animation: card-in 1.6s cubic-bezier(.25,.6,.3,1) both;
+  animation-delay: calc(var(--since) + 3600ms);
 }
-@keyframes card-in { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+.gate.intro .ink-wordmark { animation: card-in 1.6s cubic-bezier(.25,.6,.3,1) both; animation-delay: calc(var(--since) + 3600ms); }
+@keyframes card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .gate.intro .satin-billow, .gate.intro .gate-inner > * { animation: none; }
@@ -550,3 +576,9 @@ h3 { font-size: 19px; font-weight: 700; }
   .gs-nav a { padding: 6px 8px; }
   .icon-btn { padding: 6px 6px; }
 }
+
+/* soften the fold edges (static blur inside each moving layer stays cheap) */
+.satin-billow svg { filter: blur(1.2px); }
+/* the header is a thin strip: use a wide, gentle slice of the satin */
+.header-satin .satin-tilt { inset: -260% -6%; transform: rotate(-2.5deg); }
+.yir-banner > .satin .satin-tilt, .yir-teaser > .satin .satin-tilt { inset: -60% -8%; transform: rotate(-4deg); }

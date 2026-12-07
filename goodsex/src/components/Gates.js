@@ -16,7 +16,7 @@ export function Wordmark({ onClick }) {
 // out over a bed, THEN the wordmark writes itself in and the card rises.
 // Timed from the first gate screen shown, so it carries on smoothly when the
 // loading screen hands over to sign-in or the PIN lock.
-const INTRO_MS = { logo: 2000, card: 2700, total: 4200 };
+const INTRO_MS = { logo: 3600, total: 7000 };
 let introStart = null;
 
 function Gate({ children }) {
