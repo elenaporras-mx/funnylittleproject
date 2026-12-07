@@ -60,5 +60,13 @@ service cloud.firestore {
     match /requests/{requestId} {
       allow read, write: if isMember();
     }
+
+        match /activity/{activityId} {
+      allow read, write: if isMember();
+    }
+
+    match /{path=**}/comments/{commentId} {
+      allow read: if isMember();
+    }
   }
 }

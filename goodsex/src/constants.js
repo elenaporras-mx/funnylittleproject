@@ -90,3 +90,30 @@ export const INTEREST = [
   { id: "maybe", label: "Maybe" },
   { id: "no", label: "Not for me" },
 ];
+
+// ---- covers -----------------------------------------------------------------
+
+export const COVER_PALETTES = [
+  { id: "emerald", label: "Emerald", a: "#24795a", b: "#0b2e22" },
+  { id: "sage", label: "Sage", a: "#8fae8c", b: "#3d5a40" },
+  { id: "wine", label: "Wine", a: "#8a2a40", b: "#3a0e19" },
+  { id: "rose", label: "Rose", a: "#d58f98", b: "#94505c" },
+  { id: "plum", label: "Plum", a: "#6a3470", b: "#2a0f2c" },
+  { id: "midnight", label: "Midnight", a: "#2c3f6e", b: "#0d1530" },
+  { id: "sky", label: "Sky", a: "#5a91b0", b: "#1d3c52" },
+  { id: "gold", label: "Gold", a: "#cfa557", b: "#6e4f1c" },
+  { id: "rust", label: "Rust", a: "#bf5d34", b: "#5a2410" },
+  { id: "ink", label: "Ink", a: "#463d39", b: "#141010" },
+];
+
+export const COVER_PATTERNS = [
+  { id: "plain", label: "Plain", css: "" },
+  {
+    id: "satin", label: "Satin",
+    css: "linear-gradient(115deg, transparent 18%, rgba(255,255,255,0.20) 32%, transparent 46%, rgba(255,255,255,0.10) 62%, transparent 76%)",
+  },
+  { id: "stripes", label: "Pinstripe", css: "repeating-linear-gradient(90deg, rgba(255,255,255,0.09) 0 2px, transparent 2px 9px)" },
+  { id: "dots", label: "Polka", css: "radial-gradient(rgba(255,255,255,0.22) 1.6px, transparent 1.8px) 0 0 / 10px 10px" },
+  { id: "waves", label: "Waves", css: "repeating-radial-gradient(circle at 0 100%, transparent 0 7px, rgba(255,255,255,0.10) 7px 9px)" },
+  { id: "frame", label: "Framed", css: "" },
+];

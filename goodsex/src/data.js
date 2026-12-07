@@ -1,9 +1,38 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import {
-  collection, doc, onSnapshot, query, orderBy, addDoc, setDoc, updateDoc,
-  getDocs, writeBatch, serverTimestamp,
+  collection, collectionGroup, doc, onSnapshot, query, orderBy, addDoc, setDoc, updateDoc,
+  getDocs, writeBatch, serverTimestamp, deleteField,
 } from "firebase/firestore";
 import { db } from "./firebase";
+
+// ============================================================================
+//  SYNC STATUS
+//  Every listener reports when fresh data arrives from the server, so the
+//  header can show "synced 2m ago". Refreshing re-subscribes everything
+//  (no page reload, so no PIN prompt).
+// ============================================================================
+
+let lastSync = 0;
+let lastError = null;
+const syncSubs = new Set();
+function markSynced(snap) {
+  if (snap?.metadata?.fromCache) return;
+  lastSync = Date.now();
+  lastError = null;
+  syncSubs.forEach((f) => f({ at: lastSync, error: null }));
+}
+function markError(err) {
+  lastError = err;
+  syncSubs.forEach((f) => f({ at: lastSync, error: err }));
+}
+export function useSyncStatus() {
+  const [st, setSt] = useState({ at: lastSync, error: lastError });
+  useEffect(() => {
+    syncSubs.add(setSt);
+    return () => syncSubs.delete(setSt);
+  }, []);
+  return st;
+}
 
 // ============================================================================
 //  LIVE HOOKS
@@ -30,7 +59,8 @@ export function useDoc(path) {
 }
 
 // Subscribe to a whole top-level collection. undefined while loading.
-export function useCollection(name, orderField, direction = "desc") {
+// `syncKey` changing forces a fresh subscription (the Refresh button).
+export function useCollection(name, orderField, direction = "desc", syncKey = 0) {
   const [items, setItems] = useState(undefined);
   useEffect(() => {
     const q = orderField
@@ -38,17 +68,38 @@ export function useCollection(name, orderField, direction = "desc") {
       : collection(db, name);
     return onSnapshot(
       q,
-      (s) => setItems(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => setItems([])
+      (s) => { setItems(s.docs.map((d) => ({ id: d.id, ...d.data() }))); markSynced(s); },
+      (err) => { setItems([]); markError(err); }
     );
-  }, [name, orderField, direction]);
+  }, [name, orderField, direction, syncKey]);
+  return items;
+}
+
+// Every comment on every log, newest first (for the Updates feed and profiles).
+// No server-side ordering, so no extra index is needed.
+export function useAllComments(syncKey = 0) {
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    return onSnapshot(
+      collectionGroup(db, "comments"),
+      (s) => {
+        setItems(
+          s.docs
+            .map((d) => ({ id: d.id, entryId: d.ref.parent.parent.id, ...d.data() }))
+            .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+        );
+        markSynced(s);
+      },
+      () => setItems([]) // rules not updated yet: just show no comments
+    );
+  }, [syncKey]);
   return items;
 }
 
 // Ratings across all entries, respecting blind reviews: we only subscribe to
 // the partner's review when we've written ours (the rules enforce the same).
 // Returns a getter: rating(entryId, uid) -> review | null
-export function useRatings(entries, me, partner) {
+export function useRatings(entries, me, partner, syncKey = 0) {
   const targets = useMemo(() => {
     const t = [];
     (entries || []).forEach((e) => {
@@ -61,7 +112,7 @@ export function useRatings(entries, me, partner) {
     return t;
   }, [entries, me, partner]);
 
-  const sig = targets.map((t) => t.join(":")).join("|");
+  const sig = syncKey + "#" + targets.map((t) => t.join(":")).join("|");
   const [map, setMap] = useState({});
 
   useEffect(() => {
@@ -95,13 +146,19 @@ export async function createEntry(data, me) {
 
 export const updateEntry = (id, data) => updateDoc(doc(db, "entries", id), data);
 
-export async function deleteEntry(id, uids) {
+// Deleting a log also leaves a note in the Updates feed ("Elena deleted X").
+export async function deleteEntry(id, uids, me, title) {
   const b = writeBatch(db);
   uids.filter(Boolean).forEach((u) => b.delete(doc(db, "entries", id, "reviews", u)));
   const cs = await getDocs(collection(db, "entries", id, "comments"));
   cs.forEach((c) => b.delete(c.ref));
   b.delete(doc(db, "entries", id));
   await b.commit();
+  try {
+    await addDoc(collection(db, "activity"), { kind: "deleted-log", title: title || "a log", by: me, ts: Date.now() });
+  } catch (_) {
+    // rules not updated yet; the delete itself still worked
+  }
 }
 
 // Review doc + the "reviewedBy" flag are written atomically, so the moment
@@ -136,6 +193,10 @@ export const addRequest = (me, data) =>
 export const updateRequest = (id, data) => updateDoc(doc(db, "requests", id), data);
 export const deleteRequest = (id) => writeBatch(db).delete(doc(db, "requests", id)).commit();
 
+// Remove an old/duplicate account from the members list (names, partner picker).
+export const removeMember = (uid) =>
+  updateDoc(doc(db, "meta", "space"), { [`members.${uid}`]: deleteField() });
+
 export const setMemberName = (uid, name) =>
   setDoc(doc(db, "meta", "space"), { members: { [uid]: { name } } }, { merge: true });
 
@@ -162,7 +223,7 @@ export async function selfDestruct(uids) {
     cs.forEach((c) => refs.push(c.ref));
     refs.push(e.ref);
   }
-  for (const name of ["wants", "wishlist", "requests"]) {
+  for (const name of ["wants", "wishlist", "requests", "activity"]) {
     try {
       const snap = await getDocs(collection(db, name));
       snap.forEach((d) => refs.push(d.ref));

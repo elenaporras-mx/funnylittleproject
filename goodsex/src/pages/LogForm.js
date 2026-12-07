@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { createEntry, updateEntry, updateWant, saveReview } from "../data";
-import { Stars } from "../components/ui";
+import { Stars, CoverPicker } from "../components/ui";
 import { DEFAULT_SHELVES, tagGroups, allTags, shelfLabel, slugify, FINISHED } from "../constants";
 import { today, go, href, countBy } from "../utils";
 
@@ -33,6 +33,8 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
   const [tags, setTags] = useState(existing?.tags || []);
   const [shelves, setShelves] = useState(existing?.shelves || (want ? ["firsts"] : []));
   const [expanded, setExpanded] = useState({});
+  const [cover, setCover] = useState(existing?.cover || {});
+  const [showCover, setShowCover] = useState(false);
   // Your review, posted together with a new session (optional)
   const [stars, setStars] = useState(0);
   const [cuddles, setCuddles] = useState(0);
@@ -83,6 +85,7 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
       title: title.trim(), date, timeOfDay, location: location.trim(),
       duration: duration ? Number(duration) : null, initiatedBy,
       tags, shelves,
+      cover: { palette: cover.palette || null, pattern: cover.pattern || "satin" },
     };
     if (existing) {
       await updateEntry(existing.id, data);
@@ -113,6 +116,14 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
           <label className="label">Title</label>
           <input className="input" autoFocus={!existing} value={title} onChange={(e) => setTitle(e.target.value)}
             placeholder={placeholders[new Date().getDate() % placeholders.length]} maxLength={80} />
+          <button type="button" className="link small mt8" onClick={() => setShowCover((v) => !v)}>
+            {showCover ? "Hide cover options" : "Choose a cover"}
+          </button>
+          {showCover && (
+            <div className="mt8">
+              <CoverPicker entry={{ id: existing?.id || "new", title: title || "Untitled", date }} value={cover} onChange={setCover} />
+            </div>
+          )}
         </div>
 
         <div className="grid-3" style={{ gap: 12 }}>

@@ -2,8 +2,8 @@ import React, { useEffect, useState } from "react";
 import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db } from "../firebase";
 import { useDoc, saveReview, updateEntry, deleteEntry, addComment } from "../data";
-import { Stars, Cover, Avatar } from "../components/ui";
-import { DEFAULT_SHELVES, RATING_LABELS, SUBRATINGS, FINISHED, shelfLabel } from "../constants";
+import { Stars, Cover, Avatar, CoverPicker, PersonLink, ratingLabel, fmtRating } from "../components/ui";
+import { DEFAULT_SHELVES, SUBRATINGS, FINISHED, shelfLabel } from "../constants";
 import { fmtDate, relTime, href, go, avg } from "../utils";
 
 export default function Entry({ ctx, id }) {
@@ -14,6 +14,8 @@ export default function Entry({ ctx, id }) {
   const iReviewed = !!rb[me];
   const theyReviewed = !!(partner && rb[partner]);
 
+  const [coverOpen, setCoverOpen] = useState(false);
+  const [coverDraft, setCoverDraft] = useState(null);
   const mine = useDoc(e ? ["entries", id, "reviews", me] : null);
   const theirs = useDoc(e && iReviewed && theyReviewed ? ["entries", id, "reviews", partner] : null);
 
@@ -35,9 +37,15 @@ export default function Entry({ ctx, id }) {
 
   const onDelete = async () => {
     if (!window.confirm(`Delete "${e.title}" and both reviews? This can't be undone.`)) return;
-    await deleteEntry(id, [me, partner]);
+    await deleteEntry(id, Array.from(new Set([me, partner, ...Object.keys(ctx.members)])), me, e.title);
     notify("Session deleted");
     go("/sessions");
+  };
+
+  const saveCover = async () => {
+    await updateEntry(id, { cover: { palette: coverDraft?.palette || null, pattern: coverDraft?.pattern || "satin" } });
+    setCoverOpen(false);
+    notify("Cover updated");
   };
 
   const shelves = Array.from(new Set([...DEFAULT_SHELVES.map((s) => s.id), ...(e.shelves || [])]));
@@ -46,8 +54,14 @@ export default function Entry({ ctx, id }) {
   return (
     <div className="cols-entry">
       {/* ---------------- left ---------------- */}
-      <aside>
-        <Cover entry={e} w={210} />
+      <aside className="entry-aside">
+        <div>
+          <Cover entry={coverOpen && coverDraft ? { ...e, cover: coverDraft } : e} w={210} />
+          <button className="link small mt8" onClick={() => { setCoverDraft(e.cover || {}); setCoverOpen((o) => !o); }}>
+            {coverOpen ? "Close cover editor" : "Change cover"}
+          </button>
+        </div>
+        <div>
         <button
           className={"btn btn-block mt16 " + (doAgain ? "btn-outline-green" : "btn-green")}
           onClick={() => toggleShelf("do-again")}
@@ -69,25 +83,36 @@ export default function Entry({ ctx, id }) {
           <span className="muted">·</span>
           <button className="link small" style={{ color: "var(--danger)" }} onClick={onDelete}>Delete</button>
         </div>
+        </div>
       </aside>
 
       {/* ---------------- main ---------------- */}
       <section>
+        {coverOpen && (
+          <div className="box mb16">
+            <h3 className="mb8">Cover</h3>
+            <CoverPicker entry={e} value={coverDraft} onChange={setCoverDraft} />
+            <div className="row mt16">
+              <button className="btn btn-green btn-sm" onClick={saveCover}>Save cover</button>
+              <button className="btn btn-sm" onClick={() => setCoverOpen(false)}>Cancel</button>
+            </div>
+          </div>
+        )}
         <h1>{e.title}</h1>
         <div className="muted mt8">
-          logged by <span className="bold" style={{ color: "var(--brown)" }}>{name(e.createdBy)}</span>
+          logged by <PersonLink uid={e.createdBy}>{name(e.createdBy)}</PersonLink>
         </div>
 
         <div className="row mt16" style={{ gap: 28, flexWrap: "wrap" }}>
           <div className="row" style={{ gap: 10 }}>
             <span className="small bold muted" style={{ width: 54 }}>Sex</span>
             <Stars value={avgStars || 0} size={22} />
-            <span className="serif" style={{ fontSize: 22, fontWeight: 700 }}>{avgStars ? avgStars.toFixed(2) : "—"}</span>
+            <span className="serif" style={{ fontSize: 22, fontWeight: 700 }}>{avgStars ? fmtRating(Math.round(avgStars * 100) / 100) : "—"}</span>
           </div>
           <div className="row" style={{ gap: 10 }}>
             <span className="small bold muted" style={{ width: 54 }}>Cuddles</span>
             <Stars kind="hearts" value={avgCuddles || 0} size={22} />
-            <span className="serif" style={{ fontSize: 22, fontWeight: 700 }}>{avgCuddles ? avgCuddles.toFixed(2) : "—"}</span>
+            <span className="serif" style={{ fontSize: 22, fontWeight: 700 }}>{avgCuddles ? fmtRating(Math.round(avgCuddles * 100) / 100) : "—"}</span>
           </div>
         </div>
         <div className="muted small mt8">
@@ -149,7 +174,7 @@ function ReviewsBlock({ ctx, entryId, myR, myLoading, theirR, iReviewed, theyRev
           onCancel={myR ? () => setEditing(false) : null}
         />
       ) : (
-        <ReviewCard r={myR} who="me" displayName={name(me)} onEdit={() => setEditing(true)} />
+        <ReviewCard r={myR} uid={me} who="me" displayName={name(me)} onEdit={() => setEditing(true)} />
       )}
 
       {/* theirs */}
@@ -174,7 +199,7 @@ function ReviewsBlock({ ctx, entryId, myR, myLoading, theirR, iReviewed, theyRev
           )
         ) : theirR ? (
           <>
-            <ReviewCard r={theirR} who="them" displayName={name(partner)} />
+            <ReviewCard r={theirR} uid={partner} who="them" displayName={name(partner)} />
             {myR && <Compare a={myR} b={theirR} nameA={name(me)} nameB={name(partner)} />}
           </>
         ) : (
@@ -270,7 +295,7 @@ function ReviewForm({ ctx, entryId, initial, partnerWaiting, onDone, onCancel })
   );
 }
 
-function ReviewCard({ r, who, displayName, onEdit }) {
+function ReviewCard({ r, uid, who, displayName, onEdit }) {
   const fin = FINISHED.find((f) => f.id === r.finished);
   const subs = SUBRATINGS.filter((s) => r.sub?.[s.id]);
   return (
@@ -278,10 +303,10 @@ function ReviewCard({ r, who, displayName, onEdit }) {
       <Avatar name={displayName} who={who} size={44} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="review-meta">
-          <span className="bold" style={{ color: "var(--brown)" }}>{displayName}</span>
+          <PersonLink uid={uid}>{displayName}</PersonLink>
           <span className="muted"> · sex </span>
           <Stars value={r.stars} size={14} />
-          <span className="muted small" style={{ marginLeft: 6 }}>{RATING_LABELS[r.stars]}</span>
+          <span className="muted small" style={{ marginLeft: 6 }}>{ratingLabel(r.stars)}</span>
           {r.cuddles ? (
             <>
               <span className="muted"> · cuddles </span>
@@ -311,7 +336,7 @@ function ReviewCard({ r, who, displayName, onEdit }) {
 
 function Compare({ a, b, nameA, nameB }) {
   const diff = Math.abs((a.stars || 0) - (b.stars || 0));
-  const verdict = diff === 0 ? "You agreed exactly." : diff === 1 ? "Basically on the same page." : `${diff} stars apart. Worth a conversation.`;
+  const verdict = diff === 0 ? "You agreed exactly." : diff <= 1 ? "Basically on the same page." : `${fmtRating(diff)} stars apart. Worth a conversation.`;
   const rows = [
     { id: "_sex", label: "Sex", a: a.stars, b: b.stars },
     { id: "_cuddles", label: "Cuddles", a: a.cuddles, b: b.cuddles, hearts: true },
@@ -366,7 +391,7 @@ function Discussion({ ctx, entryId }) {
         <div key={c.id} className="feed-item">
           <Avatar name={name(c.by)} who={c.by === me ? "me" : "them"} size={28} />
           <div className="feed-body">
-            <span className="bold" style={{ color: "var(--brown)" }}>{name(c.by)}</span>
+            <PersonLink uid={c.by}>{name(c.by)}</PersonLink>
             <span className="muted small" style={{ marginLeft: 8 }}>{relTime(c.ts)}</span>
             <div className="pre">{c.text}</div>
           </div>

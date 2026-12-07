@@ -11,6 +11,11 @@ React (Create React App) + Firebase Auth + Firestore + Firebase Hosting, same st
 - **New log**: details, tags (a short default set per category, "+ more" for the rest), shelves, and your review in the same form.
 - **Want to Try**: two tabs. *Things to try* is the shared bucket list: each of you marks Yes / Maybe / Not for me, mutual yeses float up, "We tried it" turns it into a logged session. *Wishlist* is things you'd like to buy (toys, lingerie…) with link, price and a "Got it" button.
 - **Year in Review**: Spotify Wrapped-style. The current year stays sealed until **Dec 1**, then gets a highlighted nav button and home banner through **Jan 31**. Past years are always available from the footer. Change the date in `src/yir.js`.
+- **Profiles**: click anyone's name to see every review of theirs you're allowed to see, plus their comments.
+- **Updates feed**: new logs, reviews, comments, and deleted logs. The "Synced" chip in the header shows when data last arrived; clicking it refreshes everything without reloading (so no PIN prompt).
+- **Covers**: pick a color and pattern for any log (Change cover on the log page, or when logging).
+- **Ratings**: ★ sex and ♥ cuddles, both in half steps.
+- **Partner**: Settings → Your partner picks who counts as your partner, and removes old duplicate accounts.
 - **Requests**: either of you can request features for the site, +1 the other's, and track status (open, in progress, done, won't do).
 - **Settings**: names, yearly goal, PIN, auto-lock, **self-destruct**.
 
@@ -89,6 +94,7 @@ entries/{id}                    { title, date, timeOfDay, location, duration, in
 entries/{id}/reviews/{uid}      { stars (sex rating), cuddles, sub: {chemistry, foreplay, main},
                                   finished, body, moreOf, lessOf, uid, updatedAt }
 entries/{id}/comments/{id}      { by, text, ts }
+activity/{id}                   { kind: "deleted-log", title, by, ts }
 wants/{id}                      { title, kind, notes, addedBy, createdAt, status, entryId,
                                   interest: {uid: "yes"|"maybe"|"no"} }
 wishlist/{id}                   { title, kind, link, price, notes, addedBy, createdAt,
@@ -102,3 +108,7 @@ requests/{id}                   { title, details, by, createdAt,
 - Keep this repo **private**. It doesn't contain data, but there's no reason to advertise it.
 - Self-destruct removes everything from your database. Google's own internal infrastructure backups are outside anyone's control, but nothing remains that you, Gabo or the app can get back.
 - To change the tag vocabulary, edit `tagGroups()` in `src/constants.js`. Custom tags you add while logging are remembered automatically.
+
+## Look & feel
+
+Emerald satin (`src/components/Satin.js`), an ink wordmark that writes itself in, Cormorant Garamond headings, DM Sans text, Pinyon Script wordmark. Fonts are bundled with the app via `@fontsource` (no Google Fonts requests). Works on phones: the header collapses to a menu, tables become cards, and the PIN screen has a keypad.

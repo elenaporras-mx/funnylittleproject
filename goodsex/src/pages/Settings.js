@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { signOut } from "firebase/auth";
 import { auth } from "../firebase";
-import { setMemberName, setGoal, saveUserSettings, selfDestruct } from "../data";
+import { setMemberName, setGoal, saveUserSettings, selfDestruct, removeMember } from "../data";
 import { setPin, checkPin } from "../pin";
 import { changePassword, sendReset, authMessage } from "../account";
 
@@ -17,6 +17,10 @@ export default function Settings({ ctx }) {
 
       <Section title="Profile">
         <NameForm me={me} current={name(me)} notify={notify} />
+      </Section>
+
+      <Section title="Your partner">
+        <PartnerPicker ctx={ctx} />
       </Section>
 
       <Section title={`${year} challenge`}>
@@ -37,7 +41,7 @@ export default function Settings({ ctx }) {
         <button className="btn mt24" onClick={() => signOut(auth)}>Sign out</button>
       </Section>
 
-      <SelfDestruct me={me} partner={partner} userDoc={userDoc} partnerName={partner ? name(partner) : "your partner"} />
+      <SelfDestruct me={me} partner={partner} others={Object.keys(ctx.members).filter((u) => u !== me)} userDoc={userDoc} partnerName={partner ? name(partner) : "your partner"} />
     </div>
   );
 }
@@ -121,7 +125,7 @@ function ChangePin({ me, userDoc, notify }) {
   );
 }
 
-function SelfDestruct({ me, partner, userDoc, partnerName }) {
+function SelfDestruct({ me, partner, others, userDoc, partnerName }) {
   const [open, setOpen] = useState(false);
   const [phrase, setPhrase] = useState("");
   const [pin, setPinVal] = useState("");
@@ -136,7 +140,7 @@ function SelfDestruct({ me, partner, userDoc, partnerName }) {
     if (!(await checkPin(me, userDoc, pin))) { setErr("Wrong PIN."); return; }
     setBusy(true);
     try {
-      await selfDestruct([me, partner].filter(Boolean));
+      await selfDestruct([me, ...others.filter(Boolean)]);
       try { sessionStorage.clear(); localStorage.clear(); } catch (_) {}
       window.location.hash = "";
       await signOut(auth);
@@ -230,5 +234,52 @@ function ChangePassword({ notify }) {
         )}
       </div>
     </form>
+  );
+}
+
+// Pick which member is your partner. Also clean up old/duplicate accounts
+// (e.g. after re-creating a login), which otherwise show up as "Elena".
+function PartnerPicker({ ctx }) {
+  const { me, partner, members, entries, notify } = ctx;
+  const others = Object.keys(members).filter((u) => u !== me);
+
+  const activity = (u) => {
+    const logged = entries.filter((e) => e.createdBy === u).length;
+    const reviewed = entries.filter((e) => (e.reviewedBy || {})[u]).length;
+    return `${logged} logged · ${reviewed} reviewed`;
+  };
+
+  const choose = async (u) => {
+    await saveUserSettings(me, { partner: u });
+    notify(`${members[u]?.name || "They"}'s your partner now`);
+  };
+
+  const remove = async (u) => {
+    const n = members[u]?.name || "this account";
+    if (!window.confirm(`Remove "${n}" (…${u.slice(-6)}) from the members list? Their old reviews stay in the database but won't show. This doesn't delete the login.`)) return;
+    await removeMember(u);
+    notify("Removed");
+  };
+
+  if (others.length === 0) return <p className="muted small">No one else has signed in yet.</p>;
+
+  return (
+    <div>
+      {others.map((u) => (
+        <div key={u} className="member-row">
+          <input type="radio" name="partner" checked={partner === u} onChange={() => choose(u)} id={`p-${u}`} />
+          <label htmlFor={`p-${u}`} style={{ flex: 1, cursor: "pointer" }}>
+            <b>{members[u]?.name || "(no name)"}</b>
+            <span className="muted small"> · …{u.slice(-6)} · {activity(u)}</span>
+          </label>
+          {partner !== u && <button className="link small" style={{ color: "var(--danger)" }} onClick={() => remove(u)}>remove</button>}
+        </div>
+      ))}
+      {others.length > 1 && (
+        <p className="hint mt8">
+          Seeing two of the same name? One is probably an old login. Pick the real one as your partner and remove the other.
+        </p>
+      )}
+    </div>
   );
 }

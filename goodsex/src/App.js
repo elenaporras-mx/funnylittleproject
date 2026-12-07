@@ -1,10 +1,12 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "./firebase";
-import { useDoc, useCollection, useRatings } from "./data";
+import { useDoc, useCollection, useRatings, useAllComments, useSyncStatus } from "./data";
 import { useRoute, go, href } from "./utils";
 import { Splash, Login, NotAllowed, NameSetup, PinGate, LockContext, Wordmark } from "./components/Gates";
 import { Toast } from "./components/ui";
+import { Satin } from "./components/Satin";
+import Profile from "./pages/Profile";
 import Home from "./pages/Home";
 import Sessions from "./pages/Sessions";
 import Entry from "./pages/Entry";
@@ -48,16 +50,19 @@ function Authed({ me }) {
 
 function Shell({ me, space, userDoc }) {
   const route = useRoute();
-  const entriesRaw = useCollection("entries", "date", "desc");
-  const wantsRaw = useCollection("wants", "createdAt", "desc");
-  const wishlistRaw = useCollection("wishlist", "createdAt", "desc");
-  const requestsRaw = useCollection("requests", "createdAt", "desc");
+  const [syncKey, setSyncKey] = useState(0);
+  const entriesRaw = useCollection("entries", "date", "desc", syncKey);
+  const wantsRaw = useCollection("wants", "createdAt", "desc", syncKey);
+  const wishlistRaw = useCollection("wishlist", "createdAt", "desc", syncKey);
+  const requestsRaw = useCollection("requests", "createdAt", "desc", syncKey);
+  const activityRaw = useCollection("activity", "ts", "desc", syncKey);
+  const comments = useAllComments(syncKey);
   const [toast, setToast] = useState("");
 
   const members = space.members || {};
-  const partner = Object.keys(members).find((u) => u !== me) || null;
+  const partner = pickPartner(me, members, userDoc);
   const entries = entriesRaw || [];
-  const rating = useRatings(entries, me, partner);
+  const rating = useRatings(entries, me, partner, syncKey);
 
   const name = (uid) =>
     uid === "both" ? "both of you" : members[uid]?.name || (uid === me ? "you" : "your partner");
@@ -69,10 +74,17 @@ function Shell({ me, space, userDoc }) {
     toastTimer.current = setTimeout(() => setToast(""), 2600);
   };
 
+  // Re-subscribe to everything without reloading the page (so no PIN prompt).
+  const refresh = () => {
+    setSyncKey((k) => k + 1);
+    notify("Refreshed");
+  };
+
   const ctx = {
     me, partner, members, name, space, userDoc,
     entries, wants: wantsRaw || [], wishlist: wishlistRaw || [], requests: requestsRaw || [],
-    rating, notify,
+    activity: activityRaw || [], comments,
+    rating, notify, refresh,
     loading: entriesRaw === undefined,
     myName: name(me),
     partnerName: partner ? name(partner) : "your partner",
@@ -89,6 +101,7 @@ function Shell({ me, space, userDoc }) {
   else if (parts[0] === "stats") page = <YearInReview ctx={ctx} year={parts[1]} />;
   else if (parts[0] === "settings") page = <Settings ctx={ctx} />;
   else if (parts[0] === "requests") page = <Requests ctx={ctx} />;
+  else if (parts[0] === "u" && parts[1]) page = <Profile key={parts[1]} ctx={ctx} uid={parts[1]} />;
   else page = <div className="muted">Page not found. <a href={href("/")}>Go home</a></div>;
 
   return (
@@ -101,51 +114,110 @@ function Shell({ me, space, userDoc }) {
   );
 }
 
+// Which member is "your partner": your choice in Settings, otherwise the other
+// member — skipping any old account that has your own name.
+function pickPartner(me, members, userDoc) {
+  const others = Object.keys(members).filter((u) => u !== me);
+  if (userDoc?.partner && members[userDoc.partner] && userDoc.partner !== me) return userDoc.partner;
+  const myName = (members[me]?.name || "").trim().toLowerCase();
+  return others.find((u) => (members[u]?.name || "").trim().toLowerCase() !== myName) || others[0] || null;
+}
+
+function useNow(ms = 30000) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+function SyncChip({ onRefresh }) {
+  const { at, error } = useSyncStatus();
+  const now = useNow();
+  const s = at ? Math.max(0, Math.floor((now - at) / 1000)) : null;
+  const ago = s === null ? "syncing…" : s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)}m ago` : `${Math.floor(s / 3600)}h ago`;
+  return (
+    <button className={"sync-chip" + (error ? " err" : "")} onClick={onRefresh}
+      title="Everything updates live. Click to force a refresh (no PIN needed).">
+      <span className="sync-icon">↻</span>
+      <span className="sync-text">{error ? "Offline · retry" : `Synced ${ago}`}</span>
+    </button>
+  );
+}
+
 function Header({ ctx, active }) {
   const lock = useContext(LockContext);
   const [search, setSearch] = useState("");
+  const [menu, setMenu] = useState(false);
   const pending = ctx.entries.filter((e) => !(e.reviewedBy || {})[ctx.me]).length;
   const spot = spotlightYear();
   const openRequests = ctx.requests.filter((r) => r.status === "open" && r.by !== ctx.me).length;
+
+  // Close the phone menu whenever the page changes
+  useEffect(() => {
+    const close = () => setMenu(false);
+    window.addEventListener("hashchange", close);
+    return () => window.removeEventListener("hashchange", close);
+  }, []);
 
   const onSearch = (e) => {
     e.preventDefault();
     go(`/sessions?q=${encodeURIComponent(search.trim())}`);
   };
 
-  const navLink = (key, path, label) => (
-    <a href={href(path)} className={active === key ? "active" : ""}>{label}</a>
+  const links = [
+    ["home", "/", "Home"],
+    ["sessions", "/sessions", pending ? `My Sessions (${pending})` : "My Sessions"],
+    ["want", "/want", "Want to Try"],
+  ];
+  const spotLink = spot && (
+    <a href={href(`/stats/${spot}`)} className={"nav-spotlight" + (active === "stats" ? " active" : "")}>
+      ✦ Your {spot} in Sex
+    </a>
+  );
+  const searchForm = (cls) => (
+    <form onSubmit={onSearch} className={cls}>
+      <input className="gs-search" placeholder="Search logs, tags, places…" value={search} onChange={(e) => setSearch(e.target.value)} />
+    </form>
   );
 
   return (
     <header className="gs-header">
+      <Satin className="header-satin" />
       <div className="gs-header-inner">
         <Wordmark onClick={() => go("/")} />
-        <nav className="gs-nav">
-          {navLink("home", "/", "Home")}
-          {navLink("sessions", "/sessions", pending ? `My Sessions (${pending})` : "My Sessions")}
-          {navLink("want", "/want", "Want to Try")}
-          {spot && (
-            <a href={href(`/stats/${spot}`)} className={"nav-spotlight" + (active === "stats" ? " active" : "")}>
-              ✦ Your {spot} in Sex
-            </a>
-          )}
+        <nav className="gs-nav hide-mobile">
+          {links.map(([k, p, l]) => <a key={k} href={href(p)} className={active === k ? "active" : ""}>{l}</a>)}
+          {spotLink}
         </nav>
-        <form onSubmit={onSearch} style={{ flex: 1, display: "flex" }}>
-          <input
-            className="gs-search"
-            placeholder="Search sessions, tags, places…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </form>
-        <button className="btn btn-green btn-sm" onClick={() => go("/log")}>+ New log</button>
-        <button className={"icon-btn" + (active === "requests" ? " on" : "")} onClick={() => go("/requests")} title="Request a feature">
-          Requests{openRequests ? ` (${openRequests})` : ""}
+        <div className="spacer" />
+        <span className="hide-mobile"><SyncChip onRefresh={ctx.refresh} /></span>
+        <button className="btn btn-ivory btn-sm" onClick={() => go("/log")}>+ New log</button>
+        <div className="header-icons hide-mobile">
+          <button className={"icon-btn" + (active === "requests" ? " on" : "")} onClick={() => go("/requests")} title="Request a feature">
+            Requests{openRequests ? ` (${openRequests})` : ""}
+          </button>
+          <button className={"icon-btn" + (active === "settings" ? " on" : "")} onClick={() => go("/settings")}>Settings</button>
+          <button className="icon-btn" onClick={lock} title="Lock now (or press Esc twice)">Lock</button>
+        </div>
+        <button className="menu-btn show-mobile" onClick={() => setMenu((m) => !m)} aria-label="Menu" aria-expanded={menu}>
+          {menu ? "✕" : "☰"}
         </button>
-        <button className="icon-btn" onClick={() => go("/settings")} title="Settings">Settings</button>
-        <button className="icon-btn" onClick={lock} title="Lock now (or press Esc twice)">Lock</button>
       </div>
+      {menu && (
+        <div className="mobile-menu show-mobile">
+          {searchForm("search-mobile")}
+          {links.map(([k, p, l]) => <a key={k} href={href(p)} className={active === k ? "active" : ""}>{l}</a>)}
+          {spotLink}
+          <a href={href("/requests")} className={active === "requests" ? "active" : ""}>Requests{openRequests ? ` (${openRequests})` : ""}</a>
+          <a href={href("/settings")} className={active === "settings" ? "active" : ""}>Settings</a>
+          <div className="row mt8" style={{ justifyContent: "space-between" }}>
+            <SyncChip onRefresh={ctx.refresh} />
+            <button className="btn btn-sm" onClick={lock}>Lock</button>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

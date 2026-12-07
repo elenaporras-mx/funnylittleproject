@@ -1,24 +1,28 @@
 import React, { useState } from "react";
-import { Stars, Cover, Avatar, Progress } from "../components/ui";
+import { Stars, Cover, Avatar, Progress, PersonLink, ratingLabel } from "../components/ui";
+import { Satin } from "../components/Satin";
 import { setGoal } from "../data";
 import { fmtDate, relTime, tsMillis, href, go, avg, today } from "../utils";
-import { RATING_LABELS } from "../constants";
 import { spotlightYear } from "../yir";
 
 export default function Home({ ctx }) {
-  const { entries, me, partner, name, wants, space, loading } = ctx;
+  const { entries, me, partner, name, wants, space, loading, comments, activity } = ctx;
   const year = new Date().getFullYear();
   const thisYear = entries.filter((e) => (e.date || "").startsWith(String(year)));
   const goal = space.goals?.[String(year)];
   const awaiting = entries.filter((e) => !(e.reviewedBy || {})[me]);
 
-  const events = entries
-    .flatMap((e) => [
+  const byId = Object.fromEntries(entries.map((e) => [e.id, e]));
+  const events = [
+    ...entries.flatMap((e) => [
       { ts: tsMillis(e.createdAt), who: e.createdBy, kind: "logged", e },
       ...Object.entries(e.reviewedBy || {}).map(([uid, ts]) => ({ ts, who: uid, kind: "reviewed", e })),
-    ])
+    ]),
+    ...comments.filter((c) => byId[c.entryId]).map((c) => ({ ts: c.ts, who: c.by, kind: "commented", e: byId[c.entryId], c })),
+    ...activity.map((a) => ({ ts: a.ts, who: a.by, kind: a.kind, a })),
+  ]
     .sort((a, b) => b.ts - a.ts)
-    .slice(0, 30);
+    .slice(0, 40);
 
   // "On this day" — same month/day in an earlier year
   const md = today().slice(5);
@@ -167,7 +171,36 @@ function FeedItem({ ev, ctx }) {
   const { me, name, rating } = ctx;
   const { e, who, kind, ts } = ev;
   const isMe = who === me;
-  const who_ = isMe ? "You" : name(who);
+  const who_ = <PersonLink uid={who}>{isMe ? "You" : name(who)}</PersonLink>;
+
+  if (kind === "deleted-log") {
+    return (
+      <div className="feed-item">
+        <Avatar name={name(who)} who={isMe ? "me" : "them"} />
+        <div className="feed-body">
+          <div>
+            {who_} <span className="feed-note">deleted the log “{ev.a.title}”</span>
+            <span className="muted small" style={{ float: "right" }}>{relTime(ts)}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (kind === "commented") {
+    return (
+      <div className="feed-item">
+        <Avatar name={name(who)} who={isMe ? "me" : "them"} />
+        <div className="feed-body">
+          <div>
+            {who_} commented on <a className="link-brown" href={href(`/s/${e.id}`)}>{e.title}</a>
+            <span className="muted small" style={{ float: "right" }}>{relTime(ts)}</span>
+          </div>
+          <div className="comment-quote pre">{ev.c.text}</div>
+        </div>
+      </div>
+    );
+  }
 
   if (kind === "logged") {
     return (
@@ -175,7 +208,7 @@ function FeedItem({ ev, ctx }) {
         <Avatar name={name(who)} who={isMe ? "me" : "them"} />
         <div className="feed-body">
           <div>
-            <span className="bold">{who_}</span> logged <a className="link-brown" href={href(`/s/${e.id}`)}>{e.title}</a>
+            {who_} logged <a className="link-brown" href={href(`/s/${e.id}`)}>{e.title}</a>
             <span className="muted small" style={{ float: "right" }}>{relTime(ts)}</span>
           </div>
           <div className="feed-card">
@@ -206,7 +239,7 @@ function FeedItem({ ev, ctx }) {
       <Avatar name={name(who)} who={isMe ? "me" : "them"} />
       <div className="feed-body">
         <div>
-          <span className="bold">{who_}</span> {r?.stars ? "rated" : "reviewed"}{" "}
+          {who_} {r?.stars ? "rated" : "reviewed"}{" "}
           <a className="link-brown" href={href(`/s/${e.id}`)}>{e.title}</a>{" "}
           {r?.stars ? <Stars value={r.stars} size={14} /> : null}
           {r?.cuddles ? <> <Stars kind="hearts" value={r.cuddles} size={14} /></> : null}
@@ -218,7 +251,7 @@ function FeedItem({ ev, ctx }) {
           </div>
         ) : r ? (
           <>
-            {r.stars ? <div className="muted small">{RATING_LABELS[r.stars]}</div> : null}
+            {r.stars ? <div className="muted small">{ratingLabel(r.stars)}</div> : null}
             {r.body && (
               <div className="mt8 pre" style={{ maxHeight: 88, overflow: "hidden" }}>
                 {r.body}
@@ -267,6 +300,7 @@ function YirTeaser({ entries }) {
   if (!n) return null;
   return (
     <div className="yir-teaser">
+      <Satin />
       <div style={{ fontSize: 28 }}>✦</div>
       <div style={{ flex: 1 }}>
         <div className="small" style={{ letterSpacing: "0.1em", opacity: 0.8 }}>IT'S HERE</div>

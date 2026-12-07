@@ -9,6 +9,7 @@ export default function Sessions({ ctx, q }) {
   const tag = q.get("tag");
   const search = (q.get("q") || "").toLowerCase();
   const [sort, setSort] = useState({ key: "date", dir: -1 });
+  const [searchText, setSearchText] = useState(q.get("q") || "");
 
   const allShelves = useMemo(() => {
     const ids = new Set(DEFAULT_SHELVES.map((s) => s.id));
@@ -99,10 +100,14 @@ export default function Sessions({ ctx, q }) {
       </aside>
 
       <section>
-        <div className="row mb16">
+        <div className="row mb16" style={{ flexWrap: "wrap", justifyContent: "space-between" }}>
           <h1>
             My Sessions <span className="muted" style={{ fontWeight: 300 }}>›</span> {heading}
           </h1>
+          <form className="hide-mobile" onSubmit={(ev) => { ev.preventDefault(); go(`/sessions?q=${encodeURIComponent(searchText.trim())}`); }}>
+            <input className="input" style={{ width: 240, borderRadius: 18 }} placeholder="Search logs, tags, places…"
+              value={searchText} onChange={(ev) => setSearchText(ev.target.value)} />
+          </form>
         </div>
         {(tag || search) && (
           <div className="row mb16 small">
@@ -165,6 +170,39 @@ export default function Sessions({ ctx, q }) {
               })}
             </tbody>
           </table>
+        )}
+
+        {/* phones: cards instead of the table */}
+        {!loading && list.length > 0 && (
+          <div className="session-cards">
+            {list.map((e) => {
+              const r = ratingsFor(e);
+              const sealed = partner && (e.reviewedBy || {})[partner] && !(e.reviewedBy || {})[me];
+              return (
+                <div key={e.id} className="session-card">
+                  <Cover entry={e} w={52} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <a className="link-brown serif" style={{ fontSize: 18 }} href={href(`/s/${e.id}`)}>{e.title}</a>
+                    <div className="muted small">{fmtDate(e.date)}{e.location ? ` · ${e.location}` : ""}</div>
+                    <div className="row mt8" style={{ flexWrap: "wrap", gap: "4px 14px" }}>
+                      <span className="small">
+                        <span className="muted">You </span>
+                        {r.mine ? <><Stars value={r.mine} size={13} />{r.mineC ? <> <Stars kind="hearts" value={r.mineC} size={13} /></> : null}</>
+                          : <a href={href(`/s/${e.id}`)}>rate it</a>}
+                      </span>
+                      {partner && (
+                        <span className="small">
+                          <span className="muted">{name(partner)} </span>
+                          {r.theirs ? <><Stars value={r.theirs} size={13} />{r.theirsC ? <> <Stars kind="hearts" value={r.theirsC} size={13} /></> : null}</>
+                            : <span className="muted">{sealed ? "sealed" : "—"}</span>}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </section>
     </div>

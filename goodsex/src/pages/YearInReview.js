@@ -2,6 +2,7 @@ import React from "react";
 import { Stars, Cover } from "../components/ui";
 import { avg, countBy, parseDate, href, go } from "../utils";
 import { FINISHED } from "../constants";
+import { Satin } from "../components/Satin";
 import { isRevealed, revealedYears, daysUntilReveal, revealLabel } from "../yir";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -71,6 +72,7 @@ export default function YearInReview({ ctx, year: yearParam }) {
       <YearChips years={years} year={year} />
 
       <div className="yir-banner">
+        <Satin />
         <div className="small" style={{ letterSpacing: "0.1em", opacity: 0.8 }}>GOODSEX · YEAR IN REVIEW</div>
         <h1 className="mt8">Your {year} in Sex</h1>
         <div className="big-stats">

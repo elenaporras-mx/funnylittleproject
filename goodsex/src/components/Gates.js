@@ -4,24 +4,29 @@ import { auth } from "../firebase";
 import { setMemberName } from "../data";
 import { setPin, checkPin } from "../pin";
 import { sendReset, clearPinWithPassword, authMessage } from "../account";
+import { Satin, InkWordmark } from "./Satin";
 
 export const LockContext = createContext(() => {});
 
 export function Wordmark({ onClick }) {
+  return <InkWordmark size="sm" onClick={onClick} />;
+}
+
+// Full-screen satin backdrop with the big ink wordmark, for every pre-app screen.
+function Gate({ children }) {
   return (
-    <div className="wordmark" onClick={onClick}>
-      <span className="w-light">good</span>
-      <span className="w-bold">sex</span>
+    <div className="gate">
+      <Satin animated />
+      <div className="gate-inner">
+        <InkWordmark size="lg" />
+        {children}
+      </div>
     </div>
   );
 }
 
 export function Splash() {
-  return (
-    <div className="gate">
-      <Wordmark />
-    </div>
-  );
+  return <Gate />;
 }
 
 // ---------------------------------------------------------------------------
@@ -64,8 +69,7 @@ export function Login() {
 
   if (mode === "sent") {
     return (
-      <div className="gate">
-        <Wordmark />
+      <Gate>
         <div className="gate-card">
           <h2 className="mb8">Check your email</h2>
           <p className="muted">
@@ -74,14 +78,13 @@ export function Login() {
           </p>
           <button className="btn btn-green btn-block mt16" onClick={back}>Back to sign in</button>
         </div>
-      </div>
+      </Gate>
     );
   }
 
   if (mode === "reset") {
     return (
-      <div className="gate">
-        <Wordmark />
+      <Gate>
         <form className="gate-card" onSubmit={reset}>
           <h2 className="mb8">Reset your password</h2>
           <p className="muted small mb16">We'll email you a link to choose a new one.</p>
@@ -95,13 +98,12 @@ export function Login() {
           {err && <div className="error">{err}</div>}
           <button type="button" className="link small mt16" onClick={back}>‹ Back to sign in</button>
         </form>
-      </div>
+      </Gate>
     );
   }
 
   return (
-    <div className="gate">
-      <Wordmark />
+    <Gate>
       <form className="gate-card" onSubmit={submit}>
         <h2 className="mb16">Sign in</h2>
         <div className="field">
@@ -121,20 +123,19 @@ export function Login() {
         {err && <div className="error">{err}</div>}
         <p className="muted small mt16">Members only. There's a waitlist of two and it's full.</p>
       </form>
-    </div>
+    </Gate>
   );
 }
 
 export function NotAllowed() {
   return (
-    <div className="gate">
-      <Wordmark />
+    <Gate>
       <div className="gate-card">
         <h2 className="mb8">Not on the list</h2>
         <p className="muted">This account isn't allowed in. If it should be, add its UID to firestore.rules and redeploy.</p>
         <button className="btn mt16" onClick={() => signOut(auth)}>Sign out</button>
       </div>
-    </div>
+    </Gate>
   );
 }
 
@@ -148,15 +149,14 @@ export function NameSetup({ me }) {
     await setMemberName(me, name.trim());
   };
   return (
-    <div className="gate">
-      <Wordmark />
+    <Gate>
       <form className="gate-card" onSubmit={submit}>
         <h2 className="mb8">Welcome</h2>
         <p className="muted mb16">What should we call you? This name shows up on your reviews and in tags.</p>
         <input className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={24} />
         <button className="btn btn-green btn-block mt16" disabled={busy || !name.trim()}>Continue</button>
       </form>
-    </div>
+    </Gate>
   );
 }
 
@@ -164,14 +164,19 @@ export function NameSetup({ me }) {
 //  PIN
 // ---------------------------------------------------------------------------
 
+const isTouch = () => window.matchMedia?.("(pointer: coarse)").matches;
+
+// PIN entry: type with the keyboard, or tap the on-screen keypad (phones).
 function PinPad({ length, onComplete, shake }) {
   const [val, setVal] = useState("");
   const ref = useRef(null);
-  useEffect(() => { ref.current?.focus(); }, []);
+  const max = length || 6;
+  // On phones, don't pop the system keyboard over the keypad.
+  useEffect(() => { if (!isTouch()) ref.current?.focus(); }, []);
   useEffect(() => { if (shake) setVal(""); }, [shake]);
 
-  const onChange = (e) => {
-    const v = e.target.value.replace(/\D/g, "").slice(0, length || 6);
+  const update = (v) => {
+    v = v.replace(/\D/g, "").slice(0, max);
     setVal(v);
     if (length && v.length === length) {
       onComplete(v);
@@ -187,7 +192,7 @@ function PinPad({ length, onComplete, shake }) {
 
   const slots = length || Math.max(4, val.length);
   return (
-    <div onClick={() => ref.current?.focus()} style={{ cursor: "text", position: "relative" }}>
+    <div style={{ position: "relative" }}>
       <input
         ref={ref}
         className="pin-input"
@@ -195,14 +200,28 @@ function PinPad({ length, onComplete, shake }) {
         inputMode="numeric"
         autoComplete="off"
         value={val}
-        onChange={onChange}
+        onChange={(e) => update(e.target.value)}
         onKeyDown={onKey}
-        onBlur={() => setTimeout(() => ref.current?.focus(), 0)}
+        onBlur={() => { if (!isTouch()) setTimeout(() => ref.current?.focus(), 0); }}
       />
-      <div className={"pin-dots" + (shake ? " shake" : "")}>
+      <div className={"pin-dots" + (shake ? " shake" : "")} onClick={() => !isTouch() && ref.current?.focus()}>
         {Array.from({ length: slots }).map((_, i) => (
           <span key={i} className={i < val.length ? "on" : ""} />
         ))}
+      </div>
+      <div className="keypad">
+        {["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((k, i) =>
+          k === "" ? <span key={i} /> : (
+            <button
+              key={i} type="button" className="key"
+              aria-label={k === "⌫" ? "Delete" : k}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => update(k === "⌫" ? val.slice(0, -1) : val + k)}
+            >
+              {k}
+            </button>
+          )
+        )}
       </div>
     </div>
   );
@@ -229,8 +248,7 @@ function PinSetup({ me }) {
   };
 
   return (
-    <div className="gate">
-      <Wordmark />
+    <Gate>
       <div className="gate-card" style={{ textAlign: "center" }}>
         <h2>{first ? "Confirm your PIN" : "Choose a PIN"}</h2>
         <p className="muted small mt8">Asked every time you open goodsex, step away, or switch tabs.</p>
@@ -244,7 +262,7 @@ function PinSetup({ me }) {
         <PinPad key={`${first ? "c" : "f"}-${len}-${shake}`} length={len} onComplete={done} shake={shake} />
         {err && <div className="error">{err}</div>}
       </div>
-    </div>
+    </Gate>
   );
 }
 
@@ -274,8 +292,7 @@ function PinLock({ me, userDoc, onUnlock }) {
   if (forgot) return <ForgotPin me={me} onCancel={() => setForgot(false)} />;
 
   return (
-    <div className="gate">
-      <Wordmark />
+    <Gate>
       <div className="gate-card" style={{ textAlign: "center" }}>
         <h2>Enter PIN</h2>
         <PinPad length={userDoc.pinLength} onComplete={done} shake={shake} />
@@ -290,7 +307,7 @@ function PinLock({ me, userDoc, onUnlock }) {
           <button className="link small" onClick={() => signOut(auth)}>Sign out</button>
         </div>
       </div>
-    </div>
+    </Gate>
   );
 }
 
@@ -316,8 +333,7 @@ function ForgotPin({ me, onCancel }) {
   };
 
   return (
-    <div className="gate">
-      <Wordmark />
+    <Gate>
       <form className="gate-card" onSubmit={submit}>
         <h2 className="mb8">Forgot your PIN?</h2>
         <p className="muted small mb16">Enter your account password and you'll pick a new PIN.</p>
@@ -332,7 +348,7 @@ function ForgotPin({ me, onCancel }) {
           <button type="button" className="link small" onClick={() => signOut(auth)}>Forgot password too? Sign out</button>
         </div>
       </form>
-    </div>
+    </Gate>
   );
 }
 
