@@ -3,6 +3,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "../firebase";
 import { setMemberName, setGoal, saveUserSettings, selfDestruct } from "../data";
 import { setPin, checkPin } from "../pin";
+import { changePassword, sendReset, authMessage } from "../account";
 
 const CONFIRM_PHRASE = "delete everything";
 
@@ -31,7 +32,9 @@ export default function Settings({ ctx }) {
       </Section>
 
       <Section title="Account">
-        <button className="btn" onClick={() => signOut(auth)}>Sign out</button>
+        <p className="small mb16">Signed in as <b>{auth.currentUser?.email}</b></p>
+        <ChangePassword notify={notify} />
+        <button className="btn mt24" onClick={() => signOut(auth)}>Sign out</button>
       </Section>
 
       <SelfDestruct me={me} partner={partner} userDoc={userDoc} partnerName={partner ? name(partner) : "your partner"} />
@@ -149,8 +152,8 @@ function SelfDestruct({ me, partner, userDoc, partnerName }) {
       <div className="danger-zone">
         <div className="bold" style={{ color: "var(--danger)" }}>Self-destruct</div>
         <p className="small mt8">
-          Permanently deletes <b>everything</b> for both of you: every session, review, comment, Want to Try item,
-          goal, name, and both PINs. {partnerName} won't be notified; next time they open goodsex it'll just be empty.
+          Permanently deletes <b>everything</b> for both of you: every session, review, comment, Want to Try and
+          wishlist item, feature request, goal, name, and both PINs. {partnerName} won't be notified; next time they open goodsex it'll just be empty.
           Your logins still work. There is no undo.
         </p>
         {!open ? (
@@ -175,5 +178,57 @@ function SelfDestruct({ me, partner, userDoc, partnerName }) {
         )}
       </div>
     </div>
+  );
+}
+
+function ChangePassword({ notify }) {
+  const [cur, setCur] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setErr("");
+    if (next.length < 6) { setErr("New password must be at least 6 characters."); return; }
+    if (next !== confirm) { setErr("The new passwords don't match."); return; }
+    setBusy(true);
+    try {
+      await changePassword(cur, next);
+      setCur(""); setNext(""); setConfirm("");
+      notify("Password changed");
+    } catch (ex) {
+      setErr(authMessage(ex));
+    }
+    setBusy(false);
+  };
+
+  const emailLink = async () => {
+    try {
+      await sendReset(auth.currentUser.email);
+      setSent(true);
+    } catch (ex) {
+      setErr(authMessage(ex));
+    }
+  };
+
+  return (
+    <form onSubmit={submit}>
+      <div className="small bold mb8" style={{ color: "var(--brown)" }}>Change password</div>
+      <div className="row" style={{ flexWrap: "wrap" }}>
+        <input className="input" style={{ width: 170 }} type="password" autoComplete="current-password" placeholder="current password" value={cur} onChange={(e) => setCur(e.target.value)} />
+        <input className="input" style={{ width: 170 }} type="password" autoComplete="new-password" placeholder="new password" value={next} onChange={(e) => setNext(e.target.value)} />
+        <input className="input" style={{ width: 170 }} type="password" autoComplete="new-password" placeholder="new password again" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        <button className="btn btn-sm" disabled={busy || !cur || !next || !confirm}>{busy ? "Saving…" : "Change"}</button>
+      </div>
+      {err && <div className="error">{err}</div>}
+      <div className="hint mt8">
+        {sent ? "Reset link sent to your email." : (
+          <>Don't remember your current one? <button type="button" className="link small" onClick={emailLink}>Email me a reset link</button></>
+        )}
+      </div>
+    </form>
   );
 }

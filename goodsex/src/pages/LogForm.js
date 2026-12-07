@@ -35,6 +35,7 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
   const [expanded, setExpanded] = useState({});
   // Your review, posted together with a new session (optional)
   const [stars, setStars] = useState(0);
+  const [cuddles, setCuddles] = useState(0);
   const [finished, setFinished] = useState("");
   const [body, setBody] = useState("");
   const [moreOf, setMoreOf] = useState("");
@@ -90,7 +91,7 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
     } else {
       const id = await createEntry(data, me);
       if (stars) {
-        await saveReview(id, me, { stars, sub: {}, finished, body: body.trim(), moreOf: moreOf.trim(), lessOf: lessOf.trim() });
+        await saveReview(id, me, { stars, cuddles, sub: {}, finished, body: body.trim(), moreOf: moreOf.trim(), lessOf: lessOf.trim() });
       }
       if (want) await updateWant(want.id, { status: "tried", entryId: id, triedAt: Date.now() });
       notify(stars ? "Logged and reviewed" : "Logged. Rate it whenever you're ready.");
@@ -105,7 +106,7 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
       <div className="small muted mb8">
         <a href={href(existing ? `/s/${existing.id}` : "/sessions")}>‹ {existing ? "Back to session" : "My Sessions"}</a>
       </div>
-      <h1 className="mb16">{existing ? "Edit session" : want ? `Log it: ${want.title}` : "Log a session"}</h1>
+      <h1 className="mb16">{existing ? "Edit session" : want ? `New log: ${want.title}` : "New log"}</h1>
 
       <form onSubmit={submit} className="box">
         <div className="field">
@@ -213,8 +214,12 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
               <span className="muted small">optional, you can also add it later</span>
             </div>
             <div className="row">
-              <span className="small bold" style={{ width: 90 }}>Rating</span>
+              <span className="small bold" style={{ width: 90 }}>Sex</span>
               <Stars value={stars} size={26} onChange={setStars} showLabel />
+            </div>
+            <div className="row mt8">
+              <span className="small bold" style={{ width: 90 }}>Cuddles</span>
+              <Stars kind="hearts" value={cuddles} size={26} onChange={setCuddles} showLabel />
             </div>
             <div className="row mt8">
               <span className="small bold" style={{ width: 90 }}>Did you?</span>
@@ -238,8 +243,8 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
                 <input className="input" value={lessOf} onChange={(e) => setLessOf(e.target.value)} placeholder="what to change or skip" />
               </div>
             </div>
-            {!stars && (body || moreOf || lessOf || finished) && (
-              <div className="small mb8" style={{ color: "var(--star)" }}>Add a star rating to post your review with it.</div>
+            {!stars && (cuddles || body || moreOf || lessOf || finished) && (
+              <div className="small mb8" style={{ color: "var(--star)" }}>Add a sex rating to post your review with it.</div>
             )}
           </>
         )}

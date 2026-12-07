@@ -60,11 +60,12 @@ export function tagGroups(a, b) {
 
 export const allTags = (g) => [...g.tags, ...(g.more || [])];
 
+// Each review has two headline ratings: sex (stored as `stars`, ★) and
+// cuddles (stored as `cuddles`, ♥). These sub-ratings break down the sex one.
 export const SUBRATINGS = [
   { id: "chemistry", label: "Chemistry" },
   { id: "foreplay", label: "Foreplay" },
   { id: "main", label: "Main event" },
-  { id: "aftercare", label: "Aftercare" },
 ];
 
 export const FINISHED = [

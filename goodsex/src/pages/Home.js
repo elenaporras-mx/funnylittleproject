@@ -209,6 +209,7 @@ function FeedItem({ ev, ctx }) {
           <span className="bold">{who_}</span> {r?.stars ? "rated" : "reviewed"}{" "}
           <a className="link-brown" href={href(`/s/${e.id}`)}>{e.title}</a>{" "}
           {r?.stars ? <Stars value={r.stars} size={14} /> : null}
+          {r?.cuddles ? <> <Stars kind="hearts" value={r.cuddles} size={14} /></> : null}
           <span className="muted small" style={{ float: "right" }}>{relTime(ts)}</span>
         </div>
         {locked ? (
@@ -234,13 +235,16 @@ function QuickStats({ ctx }) {
   const { entries, me, partner, rating, name } = ctx;
   const mine = avg(entries.map((e) => rating(e.id, me)?.stars));
   const theirs = partner ? avg(entries.map((e) => rating(e.id, partner)?.stars)) : null;
+  const myCuddles = avg(entries.map((e) => rating(e.id, me)?.cuddles));
+  const theirCuddles = partner ? avg(entries.map((e) => rating(e.id, partner)?.cuddles)) : null;
+  const fmt = (n) => (n ? n.toFixed(2) : "—");
   return (
     <>
       <h3 className="section-title mt24">All time</h3>
       <ul className="side-list">
         <li><span>Sessions</span><span className="bold">{entries.length}</span></li>
-        <li><span>Your avg rating</span><span className="bold">{mine ? mine.toFixed(2) : "—"}</span></li>
-        {partner && <li><span>{name(partner)}'s avg (visible)</span><span className="bold">{theirs ? theirs.toFixed(2) : "—"}</span></li>}
+        <li><span>Your avg ★ / ♥</span><span className="bold">{fmt(mine)} / {fmt(myCuddles)}</span></li>
+        {partner && <li><span>{name(partner)}'s avg ★ / ♥</span><span className="bold">{fmt(theirs)} / {fmt(theirCuddles)}</span></li>}
       </ul>
     </>
   );
@@ -251,7 +255,7 @@ function EmptyState() {
     <div className="box" style={{ textAlign: "center", padding: 36 }}>
       <h2>Your shelf is empty</h2>
       <p className="muted mt8">Log your first session and it'll show up here, along with both your reviews.</p>
-      <button className="btn btn-green mt16" onClick={() => go("/log")}>+ Log a session</button>
+      <button className="btn btn-green mt16" onClick={() => go("/log")}>+ New log</button>
     </div>
   );
 }

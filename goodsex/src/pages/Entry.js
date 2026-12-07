@@ -24,6 +24,7 @@ export default function Entry({ ctx, id }) {
   const theirR = theirs.data;
   const visibleStars = [myR?.stars, theirR?.stars].filter(Boolean);
   const avgStars = avg(visibleStars);
+  const avgCuddles = avg([myR?.cuddles, theirR?.cuddles]);
   const hiddenCount = theyReviewed && !iReviewed ? 1 : 0;
 
   const toggleShelf = async (s) => {
@@ -77,13 +78,21 @@ export default function Entry({ ctx, id }) {
           logged by <span className="bold" style={{ color: "var(--brown)" }}>{name(e.createdBy)}</span>
         </div>
 
-        <div className="row mt16" style={{ gap: 12 }}>
-          <Stars value={avgStars || 0} size={24} />
-          <span className="serif" style={{ fontSize: 24, fontWeight: 700 }}>{avgStars ? avgStars.toFixed(2) : "—"}</span>
-          <span className="muted small">
-            {visibleStars.length} rating{visibleStars.length === 1 ? "" : "s"}
-            {hiddenCount ? ` · ${hiddenCount} sealed` : ""}
-          </span>
+        <div className="row mt16" style={{ gap: 28, flexWrap: "wrap" }}>
+          <div className="row" style={{ gap: 10 }}>
+            <span className="small bold muted" style={{ width: 54 }}>Sex</span>
+            <Stars value={avgStars || 0} size={22} />
+            <span className="serif" style={{ fontSize: 22, fontWeight: 700 }}>{avgStars ? avgStars.toFixed(2) : "—"}</span>
+          </div>
+          <div className="row" style={{ gap: 10 }}>
+            <span className="small bold muted" style={{ width: 54 }}>Cuddles</span>
+            <Stars kind="hearts" value={avgCuddles || 0} size={22} />
+            <span className="serif" style={{ fontSize: 22, fontWeight: 700 }}>{avgCuddles ? avgCuddles.toFixed(2) : "—"}</span>
+          </div>
+        </div>
+        <div className="muted small mt8">
+          {visibleStars.length} review{visibleStars.length === 1 ? "" : "s"}
+          {hiddenCount ? ` · ${hiddenCount} sealed` : ""}
         </div>
 
         {e.notes && <p className="mt16 pre" style={{ fontSize: 15, lineHeight: 1.6 }}>{e.notes}</p>}
@@ -179,6 +188,7 @@ function ReviewsBlock({ ctx, entryId, myR, myLoading, theirR, iReviewed, theyRev
 function ReviewForm({ ctx, entryId, initial, partnerWaiting, onDone, onCancel }) {
   const { me, partner, name, notify } = ctx;
   const [stars, setStars] = useState(initial?.stars || 0);
+  const [cuddles, setCuddles] = useState(initial?.cuddles || 0);
   const [sub, setSub] = useState(initial?.sub || {});
   const [finished, setFinished] = useState(initial?.finished || "");
   const [body, setBody] = useState(initial?.body || "");
@@ -191,7 +201,7 @@ function ReviewForm({ ctx, entryId, initial, partnerWaiting, onDone, onCancel })
     if (!stars) return;
     setBusy(true);
     await saveReview(entryId, me, {
-      stars, sub, finished, body: body.trim(), moreOf: moreOf.trim(), lessOf: lessOf.trim(),
+      stars, cuddles, sub, finished, body: body.trim(), moreOf: moreOf.trim(), lessOf: lessOf.trim(),
     });
     setBusy(false);
     notify(partnerWaiting ? `Posted. ${name(partner)}'s review is unsealed.` : "Review posted");
@@ -209,17 +219,22 @@ function ReviewForm({ ctx, entryId, initial, partnerWaiting, onDone, onCancel })
       </div>
 
       <div className="mt16 row">
-        <span className="small bold" style={{ width: 90 }}>Rating</span>
+        <span className="small bold" style={{ width: 90 }}>Sex</span>
         <Stars value={stars} size={28} onChange={setStars} showLabel />
       </div>
 
       <div className="mt8">
         {SUBRATINGS.map((s) => (
           <div key={s.id} className="row" style={{ marginTop: 4 }}>
-            <span className="small muted" style={{ width: 90 }}>{s.label}</span>
+            <span className="small muted" style={{ width: 90, paddingLeft: 12 }}>{s.label}</span>
             <Stars value={sub[s.id] || 0} size={16} onChange={(v) => setSub((x) => ({ ...x, [s.id]: v }))} />
           </div>
         ))}
+      </div>
+
+      <div className="mt16 row">
+        <span className="small bold" style={{ width: 90 }}>Cuddles</span>
+        <Stars kind="hearts" value={cuddles} size={28} onChange={setCuddles} showLabel />
       </div>
 
       <div className="mt16 row">
@@ -249,7 +264,7 @@ function ReviewForm({ ctx, entryId, initial, partnerWaiting, onDone, onCancel })
       <div className="row">
         <button className="btn btn-green" disabled={!stars || busy}>{busy ? "Posting…" : initial ? "Save" : "Post review"}</button>
         {onCancel && <button type="button" className="btn" onClick={onCancel}>Cancel</button>}
-        {!stars && <span className="muted small">Pick a star rating to post.</span>}
+        {!stars && <span className="muted small">Give it a sex rating to post. Cuddles is optional.</span>}
       </div>
     </form>
   );
@@ -264,9 +279,15 @@ function ReviewCard({ r, who, displayName, onEdit }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="review-meta">
           <span className="bold" style={{ color: "var(--brown)" }}>{displayName}</span>
-          <span className="muted"> rated it </span>
+          <span className="muted"> · sex </span>
           <Stars value={r.stars} size={14} />
           <span className="muted small" style={{ marginLeft: 6 }}>{RATING_LABELS[r.stars]}</span>
+          {r.cuddles ? (
+            <>
+              <span className="muted"> · cuddles </span>
+              <Stars kind="hearts" value={r.cuddles} size={14} />
+            </>
+          ) : null}
           <span className="muted small" style={{ float: "right" }}>
             {relTime(r.updatedAt)}
             {onEdit && <> · <button className="link small" onClick={onEdit}>edit</button></>}
@@ -291,7 +312,11 @@ function ReviewCard({ r, who, displayName, onEdit }) {
 function Compare({ a, b, nameA, nameB }) {
   const diff = Math.abs((a.stars || 0) - (b.stars || 0));
   const verdict = diff === 0 ? "You agreed exactly." : diff === 1 ? "Basically on the same page." : `${diff} stars apart. Worth a conversation.`;
-  const rows = SUBRATINGS.filter((s) => a.sub?.[s.id] || b.sub?.[s.id]);
+  const rows = [
+    { id: "_sex", label: "Sex", a: a.stars, b: b.stars },
+    { id: "_cuddles", label: "Cuddles", a: a.cuddles, b: b.cuddles, hearts: true },
+    ...SUBRATINGS.map((s) => ({ id: s.id, label: s.label, a: a.sub?.[s.id], b: b.sub?.[s.id] })),
+  ].filter((r) => r.a || r.b);
   return (
     <div className="box-tint mt16">
       <div className="bold" style={{ color: "var(--brown)" }}>{verdict}</div>
@@ -300,11 +325,11 @@ function Compare({ a, b, nameA, nameB }) {
           <span />
           <span className="small bold">{nameA}</span>
           <span className="small bold">{nameB}</span>
-          {rows.map((s) => (
-            <React.Fragment key={s.id}>
-              <span className="muted">{s.label}</span>
-              <span>{a.sub?.[s.id] ? <Stars value={a.sub[s.id]} size={12} /> : "—"}</span>
-              <span>{b.sub?.[s.id] ? <Stars value={b.sub[s.id]} size={12} /> : "—"}</span>
+          {rows.map((r) => (
+            <React.Fragment key={r.id}>
+              <span className="muted">{r.label}</span>
+              <span>{r.a ? <Stars kind={r.hearts ? "hearts" : undefined} value={r.a} size={12} /> : "—"}</span>
+              <span>{r.b ? <Stars kind={r.hearts ? "hearts" : undefined} value={r.b} size={12} /> : "—"}</span>
             </React.Fragment>
           ))}
         </div>

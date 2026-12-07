@@ -139,7 +139,7 @@ function Header({ ctx, active }) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </form>
-        <button className="btn btn-green btn-sm" onClick={() => go("/log")}>+ Log a session</button>
+        <button className="btn btn-green btn-sm" onClick={() => go("/log")}>+ New log</button>
         <button className={"icon-btn" + (active === "requests" ? " on" : "")} onClick={() => go("/requests")} title="Request a feature">
           Requests{openRequests ? ` (${openRequests})` : ""}
         </button>

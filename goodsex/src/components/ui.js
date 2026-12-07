@@ -2,12 +2,13 @@ import React, { useState } from "react";
 import { RATING_LABELS } from "../constants";
 import { fmtDate, hashHue, href } from "../utils";
 
-export function Stars({ value = 0, size = 16, onChange, showLabel = false }) {
+// kind="hearts" draws ♥ in pink for the cuddles rating.
+export function Stars({ value = 0, size = 16, onChange, showLabel = false, kind }) {
   const [hover, setHover] = useState(0);
   const v = hover || value || 0;
   const filled = Math.round(v);
   return (
-    <span className={"stars" + (onChange ? " interactive" : "")} onMouseLeave={() => setHover(0)}>
+    <span className={"stars" + (onChange ? " interactive" : "") + (kind === "hearts" ? " hearts" : "")} onMouseLeave={() => setHover(0)}>
       {[1, 2, 3, 4, 5].map((i) => (
         <span
           key={i}
@@ -18,7 +19,7 @@ export function Stars({ value = 0, size = 16, onChange, showLabel = false }) {
           role={onChange ? "button" : undefined}
           aria-label={onChange ? `${i} star${i > 1 ? "s" : ""}` : undefined}
         >
-          ★
+          {kind === "hearts" ? "♥" : "★"}
         </span>
       ))}
       {showLabel && filled > 0 && <span className="star-label">{RATING_LABELS[filled]}</span>}

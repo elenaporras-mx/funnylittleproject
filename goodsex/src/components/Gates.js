@@ -3,6 +3,7 @@ import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth } from "../firebase";
 import { setMemberName } from "../data";
 import { setPin, checkPin } from "../pin";
+import { sendReset, clearPinWithPassword, authMessage } from "../account";
 
 export const LockContext = createContext(() => {});
 
@@ -28,6 +29,7 @@ export function Splash() {
 // ---------------------------------------------------------------------------
 
 export function Login() {
+  const [mode, setMode] = useState("signin"); // signin | reset | sent
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
@@ -45,6 +47,58 @@ export function Login() {
     setBusy(false);
   };
 
+  const reset = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr("");
+    try {
+      await sendReset(email);
+      setMode("sent");
+    } catch (ex) {
+      setErr(authMessage(ex));
+    }
+    setBusy(false);
+  };
+
+  const back = () => { setMode("signin"); setErr(""); };
+
+  if (mode === "sent") {
+    return (
+      <div className="gate">
+        <Wordmark />
+        <div className="gate-card">
+          <h2 className="mb8">Check your email</h2>
+          <p className="muted">
+            If {email.trim()} has an account here, a link to reset your password is on its way.
+            It can take a minute, and it sometimes lands in spam.
+          </p>
+          <button className="btn btn-green btn-block mt16" onClick={back}>Back to sign in</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === "reset") {
+    return (
+      <div className="gate">
+        <Wordmark />
+        <form className="gate-card" onSubmit={reset}>
+          <h2 className="mb8">Reset your password</h2>
+          <p className="muted small mb16">We'll email you a link to choose a new one.</p>
+          <div className="field">
+            <label className="label">Email</label>
+            <input className="input" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <button className="btn btn-green btn-block" disabled={busy || !email.trim()}>
+            {busy ? "Sending…" : "Send reset link"}
+          </button>
+          {err && <div className="error">{err}</div>}
+          <button type="button" className="link small mt16" onClick={back}>‹ Back to sign in</button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="gate">
       <Wordmark />
@@ -55,7 +109,10 @@ export function Login() {
           <input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div className="field">
-          <label className="label">Password</label>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <label className="label">Password</label>
+            <button type="button" className="link small" onClick={() => { setMode("reset"); setErr(""); }}>Forgot password?</button>
+          </div>
           <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         <button className="btn btn-green btn-block" disabled={busy || !email || !password}>
@@ -194,6 +251,7 @@ function PinSetup({ me }) {
 const MAX_TRIES = 5;
 
 function PinLock({ me, userDoc, onUnlock }) {
+  const [forgot, setForgot] = useState(false);
   const [shake, setShake] = useState(0);
   const [tries, setTries] = useState(() => Number(sessionStorage.getItem("gs-tries") || 0));
 
@@ -213,6 +271,8 @@ function PinLock({ me, userDoc, onUnlock }) {
     }
   };
 
+  if (forgot) return <ForgotPin me={me} onCancel={() => setForgot(false)} />;
+
   return (
     <div className="gate">
       <Wordmark />
@@ -224,8 +284,54 @@ function PinLock({ me, userDoc, onUnlock }) {
             Wrong PIN. {MAX_TRIES - tries} {MAX_TRIES - tries === 1 ? "try" : "tries"} left before you're signed out.
           </div>
         )}
-        <button className="link small mt16" onClick={() => signOut(auth)}>Sign out</button>
+        <div className="row mt16" style={{ justifyContent: "center", gap: 14 }}>
+          <button className="link small" onClick={() => setForgot(true)}>Forgot PIN?</button>
+          <span className="muted small">·</span>
+          <button className="link small" onClick={() => signOut(auth)}>Sign out</button>
+        </div>
       </div>
+    </div>
+  );
+}
+
+// Forgot PIN: prove it's you with your account password, then pick a new PIN.
+// Forgot the password too? Sign out and use "Forgot password?" first.
+function ForgotPin({ me, onCancel }) {
+  const [password, setPassword] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr("");
+    try {
+      await clearPinWithPassword(me, password);
+      sessionStorage.removeItem("gs-tries");
+      // The PIN is gone, so the app switches to "Choose a PIN" on its own.
+    } catch (ex) {
+      setErr(authMessage(ex));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="gate">
+      <Wordmark />
+      <form className="gate-card" onSubmit={submit}>
+        <h2 className="mb8">Forgot your PIN?</h2>
+        <p className="muted small mb16">Enter your account password and you'll pick a new PIN.</p>
+        <div className="field">
+          <label className="label">Password</label>
+          <input className="input" type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        <button className="btn btn-green btn-block" disabled={busy || !password}>{busy ? "Checking…" : "Reset PIN"}</button>
+        {err && <div className="error">{err}</div>}
+        <div className="row mt16" style={{ justifyContent: "space-between" }}>
+          <button type="button" className="link small" onClick={onCancel}>‹ Back</button>
+          <button type="button" className="link small" onClick={() => signOut(auth)}>Forgot password too? Sign out</button>
+        </div>
+      </form>
     </div>
   );
 }

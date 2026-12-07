@@ -323,3 +323,5 @@ h3 { font-size: 16px; font-weight: 700; }
 .status-pill.wont { background: #f1f1f1; color: #888; }
 
 .form-divider { border: 0; border-top: 1px solid var(--rule-soft); margin: 20px 0 16px; }
+
+.stars.hearts .s.on { color: #d4587a; }

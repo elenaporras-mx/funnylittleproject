@@ -25,6 +25,13 @@ export default function YearInReview({ ctx, year: yearParam }) {
 
   const myAvg = avg(list.map((e) => mineR(e)?.stars));
   const theirAvg = avg(list.map((e) => theirsR(e)?.stars));
+  const myCuddles = avg(list.map((e) => mineR(e)?.cuddles));
+  const theirCuddles = avg(list.map((e) => theirsR(e)?.cuddles));
+  const sexAvg = avg(list.flatMap((e) => [mineR(e)?.stars, theirsR(e)?.stars]));
+  const cuddleAvg = avg(list.flatMap((e) => [mineR(e)?.cuddles, theirsR(e)?.cuddles]));
+  const entryCuddles = (e) => avg([mineR(e)?.cuddles, theirsR(e)?.cuddles]);
+  const coziest = list.filter((e) => entryCuddles(e)).sort((a, b) => entryCuddles(b) - entryCuddles(a))[0];
+  const f1 = (n) => (n ? n.toFixed(1) : "—");
   const minutes = list.reduce((s, e) => s + (e.duration || 0), 0);
 
   const byMonth = MONTHS.map((_, i) => list.filter((e) => parseDate(e.date).getMonth() === i).length);
@@ -69,15 +76,15 @@ export default function YearInReview({ ctx, year: yearParam }) {
         <div className="big-stats">
           <div className="big-stat"><div className="n">{list.length}</div><div className="l">sessions{goal ? ` of ${goal}` : ""}</div></div>
           <div className="big-stat"><div className="n">{minutes ? Math.round(minutes / 60) : "—"}</div><div className="l">hours, roughly</div></div>
-          <div className="big-stat"><div className="n">{myAvg ? myAvg.toFixed(1) : "—"}</div><div className="l">your avg rating</div></div>
-          <div className="big-stat"><div className="n">{theirAvg ? theirAvg.toFixed(1) : "—"}</div><div className="l">{partner ? `${name(partner)}'s avg` : "partner's avg"}</div></div>
+          <div className="big-stat"><div className="n">{f1(sexAvg)}</div><div className="l">★ avg sex rating</div></div>
+          <div className="big-stat"><div className="n">{f1(cuddleAvg)}</div><div className="l">♥ avg cuddles rating</div></div>
         </div>
       </div>
 
       {list.length === 0 ? (
         <div className="box" style={{ textAlign: "center", padding: 36 }}>
           <p className="muted">Nothing logged in {year} yet.</p>
-          <button className="btn btn-green mt8" onClick={() => go("/log")}>+ Log a session</button>
+          <button className="btn btn-green mt8" onClick={() => go("/log")}>+ New log</button>
         </div>
       ) : (
         <>
@@ -108,7 +115,7 @@ export default function YearInReview({ ctx, year: yearParam }) {
             </div>
           </div>
 
-          <h3 className="section-title mt32">Highest rated</h3>
+          <h3 className="section-title mt32">Highest rated sex</h3>
           {best.length === 0 ? (
             <p className="muted small">Rate a few sessions and your top shelf shows up here.</p>
           ) : (
@@ -137,6 +144,9 @@ export default function YearInReview({ ctx, year: yearParam }) {
             <div>
               <h3 className="section-title">The fine print</h3>
               <dl className="details">
+                {(myAvg || myCuddles) && (<><dt>Your ratings</dt><dd>★ {f1(myAvg)} sex · ♥ {f1(myCuddles)} cuddles</dd></>)}
+                {partner && (theirAvg || theirCuddles) && (<><dt>{name(partner)}'s ratings</dt><dd>★ {f1(theirAvg)} sex · ♥ {f1(theirCuddles)} cuddles</dd></>)}
+                {coziest && (<><dt>Coziest</dt><dd><a href={href(`/s/${coziest.id}`)}>{coziest.title}</a> · ♥ {entryCuddles(coziest).toFixed(1)}</dd></>)}
                 {myFin && (<><dt>You finished</dt><dd>{myFin.pct}% of the time{myFin.multi ? `, multiples ${myFin.multi}×` : ""}</dd></>)}
                 {theirFin && (<><dt>{name(partner)} finished</dt><dd>{theirFin.pct}% of the time{theirFin.multi ? `, multiples ${theirFin.multi}×` : ""}</dd></>)}
                 {longest && (<><dt>Longest</dt><dd><a href={href(`/s/${longest.id}`)}>{longest.title}</a> · {longest.duration} min</dd></>)}

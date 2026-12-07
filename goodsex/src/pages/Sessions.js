@@ -19,9 +19,15 @@ export default function Sessions({ ctx, q }) {
   const topTags = useMemo(() => countBy(entries, (e) => e.tags || []).slice(0, 20), [entries]);
 
   const ratingsFor = (e) => {
-    const mine = rating(e.id, me)?.stars || 0;
-    const theirs = partner ? rating(e.id, partner)?.stars || 0 : 0;
-    return { mine, theirs, avg: avg([mine, theirs]) || 0 };
+    const a = rating(e.id, me);
+    const b = partner ? rating(e.id, partner) : null;
+    const mine = a?.stars || 0;
+    const theirs = b?.stars || 0;
+    return {
+      mine, theirs, mineC: a?.cuddles || 0, theirsC: b?.cuddles || 0,
+      avg: avg([mine, theirs]) || 0,
+      cuddles: avg([a?.cuddles, b?.cuddles]) || 0,
+    };
   };
 
   let list = entries;
@@ -39,6 +45,7 @@ export default function Sessions({ ctx, q }) {
     date: (e) => e.date || "",
     location: (e) => (e.location || "").toLowerCase(),
     avg: (e) => ratingsFor(e).avg,
+    cuddles: (e) => ratingsFor(e).cuddles,
     mine: (e) => ratingsFor(e).mine,
     theirs: (e) => ratingsFor(e).theirs,
     added: (e) => tsMillis(e.createdAt),
@@ -108,7 +115,7 @@ export default function Sessions({ ctx, q }) {
         {loading ? (
           <p className="muted">Loading…</p>
         ) : list.length === 0 ? (
-          <p className="muted">Nothing here yet. <a href={href("/log")}>Log a session</a>.</p>
+          <p className="muted">Nothing here yet. <a href={href("/log")}>Add a new log</a>.</p>
         ) : (
           <table className="gs-table">
             <thead>
@@ -117,7 +124,8 @@ export default function Sessions({ ctx, q }) {
                 {th("title", "title")}
                 {th("date", "date")}
                 {th("location", "where")}
-                {th("avg", "avg rating")}
+                {th("avg", "sex ★")}
+                {th("cuddles", "cuddles ♥")}
                 {th("mine", "my rating")}
                 {partner && th("theirs", `${name(partner).toLowerCase()}'s rating`)}
                 <th style={{ cursor: "default" }}>shelves</th>
@@ -135,13 +143,14 @@ export default function Sessions({ ctx, q }) {
                     <td className="muted" style={{ whiteSpace: "nowrap" }}>{fmtDate(e.date)}</td>
                     <td>{e.location}</td>
                     <td>{r.avg ? r.avg.toFixed(1) : <span className="muted">—</span>}</td>
+                    <td>{r.cuddles ? r.cuddles.toFixed(1) : <span className="muted">—</span>}</td>
                     <td>
-                      {r.mine ? <Stars value={r.mine} size={13} />
+                      {r.mine ? <RatingPair s={r.mine} c={r.mineC} />
                         : <button className="link small" onClick={() => go(`/s/${e.id}`)}>rate</button>}
                     </td>
                     {partner && (
                       <td>
-                        {r.theirs ? <Stars value={r.theirs} size={13} />
+                        {r.theirs ? <RatingPair s={r.theirs} c={r.theirsC} />
                           : theyReviewed && !iReviewed ? <span className="muted small">sealed</span>
                           : <span className="muted small">—</span>}
                       </td>
@@ -158,6 +167,15 @@ export default function Sessions({ ctx, q }) {
           </table>
         )}
       </section>
+    </div>
+  );
+}
+
+function RatingPair({ s, c }) {
+  return (
+    <div style={{ whiteSpace: "nowrap", lineHeight: 1.3 }}>
+      <Stars value={s} size={13} />
+      {c ? <div><Stars kind="hearts" value={c} size={13} /></div> : null}
     </div>
   );
 }

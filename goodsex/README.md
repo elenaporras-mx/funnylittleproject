@@ -7,8 +7,8 @@ React (Create React App) + Firebase Auth + Firestore + Firebase Hosting, same st
 
 - **Home**: yearly challenge with pace, sessions awaiting your review, an updates feed, Want to Try preview, "on this day". Every fresh sign-in or page load lands here.
 - **My Sessions**: Goodreads-style table with shelves (Do Again, Favorites, Firsts, Quickies, Never Again, plus your own), tag filters, sortable columns, search.
-- **Session page**: generated cover, details, tags, shelves, **blind dual reviews** (star rating, chemistry / foreplay / main event / aftercare, did-you-finish, review, "more of / less of"), side-by-side comparison, and a discussion thread.
-- **Log a session**: details, tags (a short default set per category, "+ more" for the rest), shelves, and your review in the same form.
+- **Session page**: generated cover, details, tags, shelves, **blind dual reviews** (a ★ sex rating with chemistry / foreplay / main event breakdown, a ♥ cuddles rating, did-you-finish, review, "more of / less of"), side-by-side comparison, and a discussion thread.
+- **New log**: details, tags (a short default set per category, "+ more" for the rest), shelves, and your review in the same form.
 - **Want to Try**: two tabs. *Things to try* is the shared bucket list: each of you marks Yes / Maybe / Not for me, mutual yeses float up, "We tried it" turns it into a logged session. *Wishlist* is things you'd like to buy (toys, lingerie…) with link, price and a "Got it" button.
 - **Year in Review**: Spotify Wrapped-style. The current year stays sealed until **Dec 1**, then gets a highlighted nav button and home banner through **Jan 31**. Past years are always available from the footer. Change the date in `src/yir.js`.
 - **Requests**: either of you can request features for the site, +1 the other's, and track status (open, in progress, done, won't do).
@@ -21,6 +21,7 @@ React (Create React App) + Firebase Auth + Firestore + Firebase Hosting, same st
 | Firebase Auth | Email/password sign-in. No sign-up screen; you create both accounts by hand. |
 | `firestore.rules` | **The real lock.** Only your two UIDs can read or write anything. |
 | Blind reviews | Enforced in the rules, not just the UI: you can't fetch your partner's review for a session until yours exists. |
+| Recovery | "Forgot password?" on sign-in emails a reset link. "Forgot PIN?" on the lock screen asks for your account password, then lets you pick a new PIN. Both can also be changed in Settings. |
 | PIN | A screen guard on top of login. Asked on every load, after idle, on tab switch, or **Esc twice**. 5 wrong tries signs you out. Stored only as a salted hash that only you can read. |
 | No local copy | Firestore uses a memory-only cache, so nothing is written to the browser's disk. |
 | Not indexable | `noindex` meta tag + header, `robots.txt` disallows everything. |
@@ -49,6 +50,7 @@ React (Create React App) + Firebase Auth + Firestore + Firebase Hosting, same st
    npm run deploy       # builds, then deploys hosting + rules
    ```
 9. First sign-in on each account asks for a display name, then a PIN.
+10. Optional: Authentication → Templates → Password reset. The reset email uses your project's public-facing name; set it to something discreet if you'd rather the subject line not say "goodsex".
 
 Display names matter: tags like "oral on Elena" or "Gabo on top" are built from them.
 
@@ -84,7 +86,7 @@ users/{uid}                     { pinHash, pinSalt, pinLength, lockMinutes, lock
 entries/{id}                    { title, date, timeOfDay, location, duration, initiatedBy,
                                   tags[], shelves[], notes, createdBy, createdAt,
                                   reviewedBy: {uid: timestamp} }
-entries/{id}/reviews/{uid}      { stars, sub: {chemistry, foreplay, main, aftercare},
+entries/{id}/reviews/{uid}      { stars (sex rating), cuddles, sub: {chemistry, foreplay, main},
                                   finished, body, moreOf, lessOf, uid, updatedAt }
 entries/{id}/comments/{id}      { by, text, ts }
 wants/{id}                      { title, kind, notes, addedBy, createdAt, status, entryId,
