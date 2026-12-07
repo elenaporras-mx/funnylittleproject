@@ -73,7 +73,10 @@ export function Satin({ animated = false, className = "" }) {
       <g transform={`rotate(-8 ${W / 2} ${H / 2}) scale(1.15)`} style={{ transformOrigin: "center" }} filter={`url(#${p}soft)`}>
         {LAYERS.map((l, i) => (
           <g key={i} className="satin-layer" style={{ animationDuration: `${l.dur}s`, animationDirection: i % 2 ? "reverse" : "normal" }}>
-            <path d={wavePath(l.y, l.amp, l.phase, l.seg)} fill={`url(#${p}${l.grad.slice(-1)})`} />
+            {/* billow: the one-time "shaking out the blanket" ripple on page load */}
+            <g className="satin-billow" style={{ "--i": i }}>
+              <path d={wavePath(l.y, l.amp, l.phase, l.seg)} fill={`url(#${p}${l.grad.slice(-1)})`} />
+            </g>
           </g>
         ))}
       </g>
@@ -98,7 +101,8 @@ function whenFontReady() {
 
 let wmId = 0;
 
-export function InkWordmark({ size = "sm", onClick }) {
+// delayMs: wait this long before writing (used by the page-load intro).
+export function InkWordmark({ size = "sm", onClick, delayMs = 0 }) {
   const [ready, setReady] = useState(false);
   const [id] = useState(() => `ink${++wmId}`);
   useEffect(() => {
@@ -108,18 +112,21 @@ export function InkWordmark({ size = "sm", onClick }) {
   }, []);
 
   return (
-    <div className={`ink-wordmark ink-${size}` + (onClick ? " clickable" : "")} onClick={onClick} role={onClick ? "link" : undefined} aria-label="goodsex">
+    <div className={`ink-wordmark ink-${size}` + (onClick ? " clickable" : "")} onClick={onClick}
+      role={onClick ? "link" : undefined} aria-label="goodsex" style={{ "--ink-delay": `${delayMs}ms` }}>
       <svg viewBox="0 0 300 92" aria-hidden="true">
         <defs>
           <filter id={id} x="-10%" y="-30%" width="120%" height="160%">
             <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="noise" />
             <feDisplacementMap in="SourceGraphic" in2="noise" scale="0">
-              {ready && <animate attributeName="scale" from="9" to="0.6" dur="2.6s" fill="freeze" />}
+              {ready && <animate attributeName="scale" from="9" to="0.6" dur="2.6s" begin={`${Math.max(0, delayMs) / 1000}s`} fill="freeze" />}
             </feDisplacementMap>
           </filter>
         </defs>
         <g filter={`url(#${id})`}>
-          <text x="150" y="64" textAnchor="middle" className={"ink-text" + (ready ? " go" : "")}>goodsex</text>
+          <text x="150" y="64" textAnchor="middle" className={"ink-text" + (ready ? " go" : "")}>
+            good<tspan className="ink-bold">sex</tspan>
+          </text>
         </g>
         {ready && (
           <g className="ink-blots">

@@ -12,13 +12,24 @@ export function Wordmark({ onClick }) {
   return <InkWordmark size="sm" onClick={onClick} />;
 }
 
-// Full-screen satin backdrop with the big ink wordmark, for every pre-app screen.
+// Page-load intro: the satin billows and settles like a blanket being shaken
+// out over a bed, THEN the wordmark writes itself in and the card rises.
+// Timed from the first gate screen shown, so it carries on smoothly when the
+// loading screen hands over to sign-in or the PIN lock.
+const INTRO_MS = { logo: 2000, card: 2700, total: 4200 };
+let introStart = null;
+
 function Gate({ children }) {
+  const [since] = useState(() => {
+    if (introStart === null) introStart = performance.now();
+    return Math.round(performance.now() - introStart);
+  });
+  const intro = since < INTRO_MS.total;
   return (
-    <div className="gate">
+    <div className={"gate" + (intro ? " intro" : "")} style={{ "--since": `${-since}ms` }}>
       <Satin animated />
       <div className="gate-inner">
-        <InkWordmark size="lg" />
+        <InkWordmark size="lg" delayMs={intro ? INTRO_MS.logo - since : 0} />
         {children}
       </div>
     </div>
@@ -209,6 +220,7 @@ function PinPad({ length, onComplete, shake }) {
           <span key={i} className={i < val.length ? "on" : ""} />
         ))}
       </div>
+      <div className="pin-hint">Type your PIN</div>
       <div className="keypad">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((k, i) =>
           k === "" ? <span key={i} /> : (

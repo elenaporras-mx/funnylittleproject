@@ -51,6 +51,8 @@ function Authed({ me }) {
 function Shell({ me, space, userDoc }) {
   const route = useRoute();
   const [syncKey, setSyncKey] = useState(0);
+  // "Synced" shows the last time you hit refresh (or opened/unlocked the app).
+  const [refreshedAt, setRefreshedAt] = useState(() => Date.now());
   const entriesRaw = useCollection("entries", "date", "desc", syncKey);
   const wantsRaw = useCollection("wants", "createdAt", "desc", syncKey);
   const wishlistRaw = useCollection("wishlist", "createdAt", "desc", syncKey);
@@ -77,6 +79,7 @@ function Shell({ me, space, userDoc }) {
   // Re-subscribe to everything without reloading the page (so no PIN prompt).
   const refresh = () => {
     setSyncKey((k) => k + 1);
+    setRefreshedAt(Date.now());
     notify("Refreshed");
   };
 
@@ -84,7 +87,7 @@ function Shell({ me, space, userDoc }) {
     me, partner, members, name, space, userDoc,
     entries, wants: wantsRaw || [], wishlist: wishlistRaw || [], requests: requestsRaw || [],
     activity: activityRaw || [], comments,
-    rating, notify, refresh,
+    rating, notify, refresh, refreshedAt,
     loading: entriesRaw === undefined,
     myName: name(me),
     partnerName: partner ? name(partner) : "your partner",
@@ -132,14 +135,14 @@ function useNow(ms = 30000) {
   return now;
 }
 
-function SyncChip({ onRefresh }) {
-  const { at, error } = useSyncStatus();
+function SyncChip({ onRefresh, at }) {
+  const { error } = useSyncStatus();
   const now = useNow();
   const s = at ? Math.max(0, Math.floor((now - at) / 1000)) : null;
   const ago = s === null ? "syncing…" : s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)}m ago` : `${Math.floor(s / 3600)}h ago`;
   return (
     <button className={"sync-chip" + (error ? " err" : "")} onClick={onRefresh}
-      title="Everything updates live. Click to force a refresh (no PIN needed).">
+      title="Last refreshed. Click to refresh now (no PIN needed).">
       <span className="sync-icon">↻</span>
       <span className="sync-text">{error ? "Offline · retry" : `Synced ${ago}`}</span>
     </button>
@@ -192,7 +195,7 @@ function Header({ ctx, active }) {
           {spotLink}
         </nav>
         <div className="spacer" />
-        <span className="hide-mobile"><SyncChip onRefresh={ctx.refresh} /></span>
+        <span className="hide-mobile"><SyncChip onRefresh={ctx.refresh} at={ctx.refreshedAt} /></span>
         <button className="btn btn-ivory btn-sm" onClick={() => go("/log")}>+ New log</button>
         <div className="header-icons hide-mobile">
           <button className={"icon-btn" + (active === "requests" ? " on" : "")} onClick={() => go("/requests")} title="Request a feature">
@@ -213,7 +216,7 @@ function Header({ ctx, active }) {
           <a href={href("/requests")} className={active === "requests" ? "active" : ""}>Requests{openRequests ? ` (${openRequests})` : ""}</a>
           <a href={href("/settings")} className={active === "settings" ? "active" : ""}>Settings</a>
           <div className="row mt8" style={{ justifyContent: "space-between" }}>
-            <SyncChip onRefresh={ctx.refresh} />
+            <SyncChip onRefresh={ctx.refresh} at={ctx.refreshedAt} />
             <button className="btn btn-sm" onClick={lock}>Lock</button>
           </div>
         </div>
