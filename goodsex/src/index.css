@@ -63,8 +63,8 @@ h3 { font-size: 16px; font-weight: 700; }
   position: sticky; top: 0; z-index: 20;
 }
 .gs-header-inner {
-  max-width: 1080px; margin: 0 auto; height: 50px;
-  display: flex; align-items: center; gap: 22px; padding: 0 16px;
+  max-width: 1180px; margin: 0 auto; height: 50px;
+  display: flex; align-items: center; gap: 14px; padding: 0 16px;
 }
 .wordmark {
   font-family: "Merriweather", Georgia, serif;
@@ -77,14 +77,14 @@ h3 { font-size: 16px; font-weight: 700; }
 
 .gs-nav { display: flex; gap: 2px; height: 100%; flex-shrink: 0; }
 .gs-nav a {
-  color: var(--brown); padding: 0 12px; display: flex; align-items: center;
+  color: var(--brown); padding: 0 10px; display: flex; align-items: center;
   font-size: 14px; height: 100%; white-space: nowrap;
 }
 .gs-nav a:hover { background: #e9e5da; text-decoration: none; }
 .gs-nav a.active { background: #e9e5da; font-weight: 700; }
 
 .gs-search {
-  flex: 1; max-width: 260px; height: 30px; padding: 0 10px;
+  flex: 1; min-width: 120px; max-width: 240px; height: 30px; padding: 0 10px;
   border: 1px solid #d6d0c4; border-radius: 3px; background: #fff;
   font: inherit; font-size: 13px;
 }
@@ -92,7 +92,7 @@ h3 { font-size: 16px; font-weight: 700; }
 
 .icon-btn {
   background: none; border: 0; cursor: pointer; color: var(--brown);
-  font-size: 13px; padding: 6px 8px; border-radius: 3px; font-family: inherit;
+  font-size: 13px; padding: 6px 8px; border-radius: 3px; font-family: inherit; white-space: nowrap;
 }
 .icon-btn:hover { background: #e9e5da; }
 
@@ -288,3 +288,38 @@ h3 { font-size: 16px; font-weight: 700; }
   background: var(--brown); color: #fff; padding: 10px 18px; border-radius: 4px; font-size: 13px; z-index: 50;
   box-shadow: 0 4px 14px rgba(0,0,0,0.2);
 }
+
+/* ---------- year in review spotlight ---------- */
+
+.gs-nav a.nav-spotlight {
+  color: #fff; font-weight: 700;
+  background: linear-gradient(135deg, #382110 0%, #a0522d 100%);
+  margin: 9px 0 9px 6px; height: auto; border-radius: 3px; padding: 0 12px;
+}
+.gs-nav a.nav-spotlight:hover, .gs-nav a.nav-spotlight.active { background: linear-gradient(135deg, #2a180b 0%, #8a4526 100%); }
+.icon-btn.on { background: #e9e5da; font-weight: 700; }
+
+.yir-teaser {
+  display: flex; align-items: center; gap: 16px;
+  background: linear-gradient(135deg, #382110 0%, #6b3b23 55%, #a0522d 100%);
+  color: #fff; border-radius: 6px; padding: 18px 20px; margin-bottom: 20px;
+}
+.yir-teaser h2 { color: #fff; font-size: 19px; }
+.yir-teaser .btn { background: #fff; color: var(--brown); border-color: #fff; }
+.yir-sealed { text-align: center; padding: 56px 24px; }
+.yir-sealed .n { font-family: "Merriweather", serif; font-size: 56px; font-weight: 900; color: var(--brown); line-height: 1; }
+
+/* ---------- tabs ---------- */
+
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--rule); margin-bottom: 16px; }
+.tabs a { padding: 8px 14px; color: var(--brown); font-size: 14px; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.tabs a:hover { text-decoration: none; background: #f1eee6; }
+.tabs a.active { border-bottom-color: var(--green); font-weight: 700; }
+
+.status-pill { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 8px; border-radius: 10px; background: #eee; color: var(--muted); }
+.status-pill.open { background: #fdf1e6; color: #a35200; }
+.status-pill.in-progress { background: #e6f0f7; color: #2f6f86; }
+.status-pill.done { background: var(--green-tint); color: var(--green-dark); }
+.status-pill.wont { background: #f1f1f1; color: #888; }
+
+.form-divider { border: 0; border-top: 1px solid var(--rule-soft); margin: 20px 0 16px; }

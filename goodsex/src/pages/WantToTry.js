@@ -1,10 +1,27 @@
 import React, { useState } from "react";
 import { addWant, updateWant, deleteWant } from "../data";
 import { WANT_KINDS, INTEREST } from "../constants";
+import Wishlist from "./Wishlist";
 import { href, go, relTime } from "../utils";
 import { Avatar } from "../components/ui";
 
-export default function WantToTry({ ctx }) {
+export default function WantToTry({ ctx, tab }) {
+  const isWish = tab === "wishlist";
+  const openTries = ctx.wants.filter((w) => w.status !== "tried").length;
+  const openWishes = ctx.wishlist.filter((w) => w.status !== "got").length;
+  return (
+    <>
+      <h1 className="mb16">Want to Try</h1>
+      <div className="tabs">
+        <a href={href("/want")} className={!isWish ? "active" : ""}>Things to try ({openTries})</a>
+        <a href={href("/want?tab=wishlist")} className={isWish ? "active" : ""}>Wishlist ({openWishes})</a>
+      </div>
+      {isWish ? <Wishlist ctx={ctx} /> : <TryList ctx={ctx} />}
+    </>
+  );
+}
+
+function TryList({ ctx }) {
   const { wants, me, partner, name, notify } = ctx;
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState("act");
@@ -45,7 +62,6 @@ export default function WantToTry({ ctx }) {
       </aside>
 
       <section>
-        <h1 className="mb16">Want to Try</h1>
 
         <form className="box mb16" onSubmit={add}>
           <div className="row" style={{ alignItems: "flex-start" }}>

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { createEntry, updateEntry, updateWant } from "../data";
-import { DEFAULT_SHELVES, tagGroups, shelfLabel, slugify } from "../constants";
+import { createEntry, updateEntry, updateWant, saveReview } from "../data";
+import { Stars } from "../components/ui";
+import { DEFAULT_SHELVES, tagGroups, allTags, shelfLabel, slugify, FINISHED } from "../constants";
 import { today, go, href, countBy } from "../utils";
 
 const TIMES = ["morning", "afternoon", "evening", "late night"];
@@ -31,7 +32,13 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
   const [initiatedBy, setInitiatedBy] = useState(existing?.initiatedBy || "");
   const [tags, setTags] = useState(existing?.tags || []);
   const [shelves, setShelves] = useState(existing?.shelves || (want ? ["firsts"] : []));
-  const [notes, setNotes] = useState(existing?.notes || (want?.notes ? `Tried from the list: ${want.notes}` : ""));
+  const [expanded, setExpanded] = useState({});
+  // Your review, posted together with a new session (optional)
+  const [stars, setStars] = useState(0);
+  const [finished, setFinished] = useState("");
+  const [body, setBody] = useState("");
+  const [moreOf, setMoreOf] = useState("");
+  const [lessOf, setLessOf] = useState("");
   const [customTag, setCustomTag] = useState("");
   const [customShelf, setCustomShelf] = useState("");
   const [busy, setBusy] = useState(false);
@@ -42,7 +49,7 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
 
   // Custom tags/shelves you've used before show up as options too.
   const knownTags = useMemo(() => {
-    const preset = new Set(groups.flatMap((g) => g.tags));
+    const preset = new Set(groups.flatMap(allTags));
     return countBy(entries, (e) => e.tags || []).map(([t]) => t).filter((t) => !preset.has(t));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, a, b]);
@@ -74,7 +81,7 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
     const data = {
       title: title.trim(), date, timeOfDay, location: location.trim(),
       duration: duration ? Number(duration) : null, initiatedBy,
-      tags, shelves, notes: notes.trim(),
+      tags, shelves,
     };
     if (existing) {
       await updateEntry(existing.id, data);
@@ -82,8 +89,11 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
       go(`/s/${existing.id}`);
     } else {
       const id = await createEntry(data, me);
+      if (stars) {
+        await saveReview(id, me, { stars, sub: {}, finished, body: body.trim(), moreOf: moreOf.trim(), lessOf: lessOf.trim() });
+      }
       if (want) await updateWant(want.id, { status: "tried", entryId: id, triedAt: Date.now() });
-      notify("Logged. Now rate it.");
+      notify(stars ? "Logged and reviewed" : "Logged. Rate it whenever you're ready.");
       go(`/s/${id}`);
     }
   };
@@ -102,7 +112,6 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
           <label className="label">Title</label>
           <input className="input" autoFocus={!existing} value={title} onChange={(e) => setTitle(e.target.value)}
             placeholder={placeholders[new Date().getDate() % placeholders.length]} maxLength={80} />
-          <div className="hint">Name it like a book. You'll thank yourselves at Year in Review.</div>
         </div>
 
         <div className="grid-3" style={{ gap: 12 }}>
@@ -143,21 +152,33 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
 
         <div className="field">
           <label className="label">Tags</label>
-          {groups.map((g) => (
-            <div key={g.label} className="mb8">
-              <div className="small muted mb8" style={{ marginBottom: 4 }}>{g.label}</div>
-              <div className="row-wrap">
-                {g.tags.map((t) => (
-                  <button type="button" key={t} className={"chip" + (tags.includes(t) ? " on" : "")} onClick={() => toggle(tags, setTags, t)}>{t}</button>
-                ))}
+          {groups.map((g) => {
+            const open = expanded[g.label];
+            // Hidden tags still show if they're selected
+            const shown = open ? allTags(g) : [...g.tags, ...g.more.filter((t) => tags.includes(t))];
+            const hiddenCount = allTags(g).length - shown.length;
+            return (
+              <div key={g.label} className="mb8">
+                <div className="small muted" style={{ marginBottom: 4 }}>{g.label}</div>
+                <div className="row-wrap">
+                  {shown.map((t) => (
+                    <button type="button" key={t} className={"chip" + (tags.includes(t) ? " on" : "")} onClick={() => toggle(tags, setTags, t)}>{t}</button>
+                  ))}
+                  {(hiddenCount > 0 || open) && (
+                    <button type="button" className="link small" style={{ padding: "3px 6px" }}
+                      onClick={() => setExpanded((x) => ({ ...x, [g.label]: !open }))}>
+                      {open ? "fewer" : `+ ${hiddenCount} more`}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
-          {(knownTags.length > 0 || tags.some((t) => !groups.some((g) => g.tags.includes(t)))) && (
+            );
+          })}
+          {(knownTags.length > 0 || tags.some((t) => !groups.some((g) => allTags(g).includes(t)))) && (
             <div className="mb8">
               <div className="small muted" style={{ marginBottom: 4 }}>Yours</div>
               <div className="row-wrap">
-                {Array.from(new Set([...knownTags, ...tags.filter((t) => !groups.some((g) => g.tags.includes(t)))])).map((t) => (
+                {Array.from(new Set([...knownTags, ...tags.filter((t) => !groups.some((g) => allTags(g).includes(t)))])).map((t) => (
                   <button type="button" key={t} className={"chip" + (tags.includes(t) ? " on" : "")} onClick={() => toggle(tags, setTags, t)}>{t}</button>
                 ))}
               </div>
@@ -184,14 +205,49 @@ function Form({ existing, want, me, partner, name, notify, entries }) {
           </div>
         </div>
 
-        <div className="field">
-          <label className="label">Synopsis</label>
-          <textarea className="textarea" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)}
-            placeholder="The shared facts: what happened, how it started. Opinions go in your review." />
-        </div>
+        {!existing && (
+          <>
+            <hr className="form-divider" />
+            <div className="row mb8">
+              <h3>Your review</h3>
+              <span className="muted small">optional, you can also add it later</span>
+            </div>
+            <div className="row">
+              <span className="small bold" style={{ width: 90 }}>Rating</span>
+              <Stars value={stars} size={26} onChange={setStars} showLabel />
+            </div>
+            <div className="row mt8">
+              <span className="small bold" style={{ width: 90 }}>Did you?</span>
+              {FINISHED.map((f) => (
+                <button type="button" key={f.id} className={"chip" + (finished === f.id ? " on" : "")} onClick={() => setFinished(finished === f.id ? "" : f.id)}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <div className="field mt16">
+              <textarea className="textarea" rows={4} value={body} onChange={(e) => setBody(e.target.value)}
+                placeholder="What did you think? Be honest. Be specific. Be filthy if you want." />
+            </div>
+            <div className="grid-2" style={{ gap: 12 }}>
+              <div className="field">
+                <label className="label">More of this</label>
+                <input className="input" value={moreOf} onChange={(e) => setMoreOf(e.target.value)} placeholder="what to keep doing" />
+              </div>
+              <div className="field">
+                <label className="label">Less of this</label>
+                <input className="input" value={lessOf} onChange={(e) => setLessOf(e.target.value)} placeholder="what to change or skip" />
+              </div>
+            </div>
+            {!stars && (body || moreOf || lessOf || finished) && (
+              <div className="small mb8" style={{ color: "var(--star)" }}>Add a star rating to post your review with it.</div>
+            )}
+          </>
+        )}
 
         <div className="row">
-          <button className="btn btn-green" disabled={!title.trim() || busy}>{busy ? "Saving…" : existing ? "Save changes" : "Add to shelf"}</button>
+          <button className="btn btn-green" disabled={!title.trim() || busy}>
+            {busy ? "Saving…" : existing ? "Save changes" : stars ? "Add to shelf & post review" : "Add to shelf"}
+          </button>
           <button type="button" className="btn" onClick={() => window.history.back()}>Cancel</button>
         </div>
       </form>

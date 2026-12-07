@@ -3,6 +3,7 @@ import { Stars, Cover, Avatar, Progress } from "../components/ui";
 import { setGoal } from "../data";
 import { fmtDate, relTime, tsMillis, href, go, avg, today } from "../utils";
 import { RATING_LABELS } from "../constants";
+import { spotlightYear } from "../yir";
 
 export default function Home({ ctx }) {
   const { entries, me, partner, name, wants, space, loading } = ctx;
@@ -55,6 +56,7 @@ export default function Home({ ctx }) {
 
       {/* ---------------- center ---------------- */}
       <section>
+        <YirTeaser entries={entries} />
         <h3 className="section-title">Updates</h3>
         {loading ? (
           <p className="muted">Loading…</p>
@@ -250,6 +252,24 @@ function EmptyState() {
       <h2>Your shelf is empty</h2>
       <p className="muted mt8">Log your first session and it'll show up here, along with both your reviews.</p>
       <button className="btn btn-green mt16" onClick={() => go("/log")}>+ Log a session</button>
+    </div>
+  );
+}
+
+function YirTeaser({ entries }) {
+  const spot = spotlightYear();
+  if (!spot) return null;
+  const n = entries.filter((e) => (e.date || "").startsWith(String(spot))).length;
+  if (!n) return null;
+  return (
+    <div className="yir-teaser">
+      <div style={{ fontSize: 28 }}>✦</div>
+      <div style={{ flex: 1 }}>
+        <div className="small" style={{ letterSpacing: "0.1em", opacity: 0.8 }}>IT'S HERE</div>
+        <h2>Your {spot} in Sex</h2>
+        <div className="small" style={{ opacity: 0.85 }}>{n} sessions, both your ratings, top tags and more.</div>
+      </div>
+      <button className="btn" onClick={() => go(`/stats/${spot}`)}>See your year</button>
     </div>
   );
 }

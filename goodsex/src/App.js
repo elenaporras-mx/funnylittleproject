@@ -12,6 +12,8 @@ import LogForm from "./pages/LogForm";
 import WantToTry from "./pages/WantToTry";
 import YearInReview from "./pages/YearInReview";
 import Settings from "./pages/Settings";
+import Requests from "./pages/Requests";
+import { spotlightYear, revealedYears } from "./yir";
 
 export default function App() {
   const [user, setUser] = useState(undefined);
@@ -23,6 +25,13 @@ export default function App() {
 }
 
 function Authed({ me }) {
+  // Every fresh sign-in or page load starts on Home, wherever you left off.
+  // (Unlocking the PIN after an auto-lock keeps you where you were.)
+  useState(() => {
+    if (window.location.hash && window.location.hash !== "#/") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search + "#/");
+    }
+  });
   const space = useDoc(["meta", "space"]);
   const userDoc = useDoc(["users", me]);
 
@@ -41,6 +50,8 @@ function Shell({ me, space, userDoc }) {
   const route = useRoute();
   const entriesRaw = useCollection("entries", "date", "desc");
   const wantsRaw = useCollection("wants", "createdAt", "desc");
+  const wishlistRaw = useCollection("wishlist", "createdAt", "desc");
+  const requestsRaw = useCollection("requests", "createdAt", "desc");
   const [toast, setToast] = useState("");
 
   const members = space.members || {};
@@ -60,7 +71,8 @@ function Shell({ me, space, userDoc }) {
 
   const ctx = {
     me, partner, members, name, space, userDoc,
-    entries, wants: wantsRaw || [], rating, notify,
+    entries, wants: wantsRaw || [], wishlist: wishlistRaw || [], requests: requestsRaw || [],
+    rating, notify,
     loading: entriesRaw === undefined,
     myName: name(me),
     partnerName: partner ? name(partner) : "your partner",
@@ -73,16 +85,17 @@ function Shell({ me, space, userDoc }) {
   else if (parts[0] === "s" && parts[1] && parts[2] === "edit") page = <LogForm ctx={ctx} editId={parts[1]} />;
   else if (parts[0] === "s" && parts[1]) page = <Entry key={parts[1]} ctx={ctx} id={parts[1]} />;
   else if (parts[0] === "log") page = <LogForm key={q.toString()} ctx={ctx} wantId={q.get("want")} />;
-  else if (parts[0] === "want") page = <WantToTry ctx={ctx} />;
+  else if (parts[0] === "want") page = <WantToTry ctx={ctx} tab={q.get("tab")} />;
   else if (parts[0] === "stats") page = <YearInReview ctx={ctx} year={parts[1]} />;
   else if (parts[0] === "settings") page = <Settings ctx={ctx} />;
+  else if (parts[0] === "requests") page = <Requests ctx={ctx} />;
   else page = <div className="muted">Page not found. <a href={href("/")}>Go home</a></div>;
 
   return (
     <>
       <Header ctx={ctx} active={parts[0] || "home"} />
       <main className="page">{page}</main>
-      <footer className="footer">goodsex · a reading list for two · private, members only</footer>
+      <Footer ctx={ctx} />
       <Toast message={toast} />
     </>
   );
@@ -92,6 +105,8 @@ function Header({ ctx, active }) {
   const lock = useContext(LockContext);
   const [search, setSearch] = useState("");
   const pending = ctx.entries.filter((e) => !(e.reviewedBy || {})[ctx.me]).length;
+  const spot = spotlightYear();
+  const openRequests = ctx.requests.filter((r) => r.status === "open" && r.by !== ctx.me).length;
 
   const onSearch = (e) => {
     e.preventDefault();
@@ -110,7 +125,11 @@ function Header({ ctx, active }) {
           {navLink("home", "/", "Home")}
           {navLink("sessions", "/sessions", pending ? `My Sessions (${pending})` : "My Sessions")}
           {navLink("want", "/want", "Want to Try")}
-          {navLink("stats", "/stats", "Year in Review")}
+          {spot && (
+            <a href={href(`/stats/${spot}`)} className={"nav-spotlight" + (active === "stats" ? " active" : "")}>
+              ✦ Your {spot} in Sex
+            </a>
+          )}
         </nav>
         <form onSubmit={onSearch} style={{ flex: 1, display: "flex" }}>
           <input
@@ -121,9 +140,30 @@ function Header({ ctx, active }) {
           />
         </form>
         <button className="btn btn-green btn-sm" onClick={() => go("/log")}>+ Log a session</button>
+        <button className={"icon-btn" + (active === "requests" ? " on" : "")} onClick={() => go("/requests")} title="Request a feature">
+          Requests{openRequests ? ` (${openRequests})` : ""}
+        </button>
         <button className="icon-btn" onClick={() => go("/settings")} title="Settings">Settings</button>
         <button className="icon-btn" onClick={lock} title="Lock now (or press Esc twice)">Lock</button>
       </div>
     </header>
+  );
+}
+
+function Footer({ ctx }) {
+  const spot = spotlightYear();
+  const past = revealedYears(ctx.entries).filter((y) => Number(y) !== spot);
+  return (
+    <footer className="footer">
+      goodsex · a reading list for two · private, members only
+      {past.length > 0 && (
+        <div className="mt8">
+          Past years in review:{" "}
+          {past.map((y, i) => (
+            <span key={y}>{i > 0 && " · "}<a href={href(`/stats/${y}`)}>{y}</a></span>
+          ))}
+        </div>
+      )}
+    </footer>
   );
 }

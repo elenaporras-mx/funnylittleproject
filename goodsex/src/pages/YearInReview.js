@@ -2,18 +2,19 @@ import React from "react";
 import { Stars, Cover } from "../components/ui";
 import { avg, countBy, parseDate, href, go } from "../utils";
 import { FINISHED } from "../constants";
+import { isRevealed, revealedYears, daysUntilReveal, revealLabel } from "../yir";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function YearInReview({ ctx, year: yearParam }) {
   const { entries, me, partner, name, rating, space, loading } = ctx;
-  const years = Array.from(new Set(entries.map((e) => (e.date || "").slice(0, 4)).filter(Boolean))).sort().reverse();
+  const years = revealedYears(entries);
   const thisYear = String(new Date().getFullYear());
   const year = yearParam || years[0] || thisYear;
-  if (!years.includes(thisYear)) years.unshift(thisYear);
 
   if (loading) return <p className="muted">Loading…</p>;
+  if (!isRevealed(year)) return <Sealed year={year} years={years} />;
 
   const list = entries.filter((e) => (e.date || "").startsWith(year));
   const goal = space.goals?.[year];
@@ -60,12 +61,7 @@ export default function YearInReview({ ctx, year: yearParam }) {
 
   return (
     <div>
-      <div className="row mb16">
-        <span className="small muted">Year:</span>
-        {years.map((y) => (
-          <a key={y} className={"chip" + (y === year ? " on" : "")} href={href(`/stats/${y}`)}>{y}</a>
-        ))}
-      </div>
+      <YearChips years={years} year={year} />
 
       <div className="yir-banner">
         <div className="small" style={{ letterSpacing: "0.1em", opacity: 0.8 }}>GOODSEX · YEAR IN REVIEW</div>
@@ -166,6 +162,37 @@ export default function YearInReview({ ctx, year: yearParam }) {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+function YearChips({ years, year }) {
+  if (!years.length) return null;
+  return (
+    <div className="row mb16">
+      <span className="small muted">Year:</span>
+      {years.map((y) => (
+        <a key={y} className={"chip" + (y === year ? " on" : "")} href={href(`/stats/${y}`)}>{y}</a>
+      ))}
+    </div>
+  );
+}
+
+function Sealed({ year, years }) {
+  const days = daysUntilReveal(year);
+  return (
+    <div>
+      <YearChips years={years} year={year} />
+      <div className="box yir-sealed">
+        <div style={{ fontSize: 30 }}>🔒</div>
+        <h1 className="mt8">Your {year} in Sex is still being written</h1>
+        <p className="muted mt8">It unlocks on {revealLabel(year)}. Keep logging.</p>
+        <div className="n mt24">{days}</div>
+        <div className="muted small">day{days === 1 ? "" : "s"} to go</div>
+        {years.length > 0 && <p className="small mt24">In the meantime, look back at {years.map((y, i) => (
+          <span key={y}>{i > 0 && ", "}<a href={href(`/stats/${y}`)}>{y}</a></span>
+        ))}.</p>}
+      </div>
     </div>
   );
 }

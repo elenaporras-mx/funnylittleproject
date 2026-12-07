@@ -124,6 +124,18 @@ export const addWant = (me, data) =>
 export const updateWant = (id, data) => updateDoc(doc(db, "wants", id), data);
 export const deleteWant = (id) => writeBatch(db).delete(doc(db, "wants", id)).commit();
 
+// Wishlist: things one of you wants to buy (toys, lingerie, etc.)
+export const addWish = (me, data) =>
+  addDoc(collection(db, "wishlist"), { ...data, addedBy: me, createdAt: Date.now(), status: "wanted" });
+export const updateWish = (id, data) => updateDoc(doc(db, "wishlist", id), data);
+export const deleteWish = (id) => writeBatch(db).delete(doc(db, "wishlist", id)).commit();
+
+// Feature requests for the site itself
+export const addRequest = (me, data) =>
+  addDoc(collection(db, "requests"), { ...data, by: me, createdAt: Date.now(), status: "open", plusOnes: {} });
+export const updateRequest = (id, data) => updateDoc(doc(db, "requests", id), data);
+export const deleteRequest = (id) => writeBatch(db).delete(doc(db, "requests", id)).commit();
+
 export const setMemberName = (uid, name) =>
   setDoc(doc(db, "meta", "space"), { members: { [uid]: { name } } }, { merge: true });
 
@@ -135,7 +147,8 @@ export const saveUserSettings = (uid, data) =>
 
 // ============================================================================
 //  SELF-DESTRUCT
-//  Permanently deletes every entry, review, comment, want, setting and PIN for
+//  Permanently deletes every entry, review, comment, want, wishlist item,
+//  feature request, setting and PIN for
 //  both people. There is no undo and no backup (unless one was turned on in
 //  the Firebase console — see README).
 // ============================================================================
@@ -149,8 +162,14 @@ export async function selfDestruct(uids) {
     cs.forEach((c) => refs.push(c.ref));
     refs.push(e.ref);
   }
-  const wants = await getDocs(collection(db, "wants"));
-  wants.forEach((w) => refs.push(w.ref));
+  for (const name of ["wants", "wishlist", "requests"]) {
+    try {
+      const snap = await getDocs(collection(db, name));
+      snap.forEach((d) => refs.push(d.ref));
+    } catch (_) {
+      // Collection not readable (e.g. rules not updated yet), so there's nothing in it to delete.
+    }
+  }
   refs.push(doc(db, "meta", "space"));
   // Your own user doc goes last so your permissions hold until the end.
   const me = uids[0];

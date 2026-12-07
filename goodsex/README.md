@@ -5,11 +5,13 @@ React (Create React App) + Firebase Auth + Firestore + Firebase Hosting, same st
 
 ## What's in it
 
-- **Home**: yearly challenge with pace, sessions awaiting your review, an updates feed, Want to Try preview, "on this day".
+- **Home**: yearly challenge with pace, sessions awaiting your review, an updates feed, Want to Try preview, "on this day". Every fresh sign-in or page load lands here.
 - **My Sessions**: Goodreads-style table with shelves (Do Again, Favorites, Firsts, Quickies, Never Again, plus your own), tag filters, sortable columns, search.
 - **Session page**: generated cover, details, tags, shelves, **blind dual reviews** (star rating, chemistry / foreplay / main event / aftercare, did-you-finish, review, "more of / less of"), side-by-side comparison, and a discussion thread.
-- **Want to Try**: shared bucket list. Each of you marks Yes / Maybe / Not for me; mutual yeses float up. "We tried it" turns it into a logged session.
-- **Year in Review**: totals, hours, average ratings, month and weekday charts, top 5, top tags, finish rates, top spots, who initiates, biggest disagreements.
+- **Log a session**: details, tags (a short default set per category, "+ more" for the rest), shelves, and your review in the same form.
+- **Want to Try**: two tabs. *Things to try* is the shared bucket list: each of you marks Yes / Maybe / Not for me, mutual yeses float up, "We tried it" turns it into a logged session. *Wishlist* is things you'd like to buy (toys, lingerie…) with link, price and a "Got it" button.
+- **Year in Review**: Spotify Wrapped-style. The current year stays sealed until **Dec 1**, then gets a highlighted nav button and home banner through **Jan 31**. Past years are always available from the footer. Change the date in `src/yir.js`.
+- **Requests**: either of you can request features for the site, +1 the other's, and track status (open, in progress, done, won't do).
 - **Settings**: names, yearly goal, PIN, auto-lock, **self-destruct**.
 
 ## Privacy & safety model
@@ -22,7 +24,7 @@ React (Create React App) + Firebase Auth + Firestore + Firebase Hosting, same st
 | PIN | A screen guard on top of login. Asked on every load, after idle, on tab switch, or **Esc twice**. 5 wrong tries signs you out. Stored only as a salted hash that only you can read. |
 | No local copy | Firestore uses a memory-only cache, so nothing is written to the browser's disk. |
 | Not indexable | `noindex` meta tag + header, `robots.txt` disallows everything. |
-| Self-destruct | Either of you, from Settings: type `delete everything` + your PIN. Deletes every session, review, comment, Want to Try item, goal, name and both PINs. The other person isn't notified; it's just empty next time. Logins stay. |
+| Self-destruct | Either of you, from Settings: type `delete everything` + your PIN. Deletes every session, review, comment, Want to Try and wishlist item, feature request, goal, name and both PINs. The other person isn't notified; it's just empty next time. Logins stay. |
 
 ## Setup (about 15 minutes)
 
@@ -70,7 +72,8 @@ src/pin.js              salted SHA-256 PIN hash
 src/constants.js        tags, shelves, rating labels
 src/components/Gates.js login, name setup, PIN setup/lock, auto-lock
 src/components/ui.js    stars, covers, avatars
-src/pages/*             Home, Sessions, Entry, LogForm, WantToTry, YearInReview, Settings
+src/yir.js              Year in Review reveal date + spotlight window
+src/pages/*             Home, Sessions, Entry, LogForm, WantToTry, Wishlist, YearInReview, Requests, Settings
 ```
 
 ### Data model
@@ -86,6 +89,10 @@ entries/{id}/reviews/{uid}      { stars, sub: {chemistry, foreplay, main, afterc
 entries/{id}/comments/{id}      { by, text, ts }
 wants/{id}                      { title, kind, notes, addedBy, createdAt, status, entryId,
                                   interest: {uid: "yes"|"maybe"|"no"} }
+wishlist/{id}                   { title, kind, link, price, notes, addedBy, createdAt,
+                                  status: "wanted"|"got", gotBy, gotAt }
+requests/{id}                   { title, details, by, createdAt,
+                                  status: "open"|"in-progress"|"done"|"wont", plusOnes: {uid: bool} }
 ```
 
 ## Notes

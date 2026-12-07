@@ -52,5 +52,13 @@ service cloud.firestore {
     match /wants/{wantId} {
       allow read, write: if isMember();
     }
+
+        match /wishlist/{wishId} {
+      allow read, write: if isMember();
+    }
+
+    match /requests/{requestId} {
+      allow read, write: if isMember();
+    }
   }
 }

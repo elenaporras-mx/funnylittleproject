@@ -23,44 +23,42 @@ export const slugify = (s) =>
   s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 // Tags that involve a specific person use your display names, so nothing
-// assumes anyone's anatomy. Add anything else as a custom tag.
+// assumes anyone's anatomy. `tags` show by default; `more` sits behind a
+// "+ more" button. Anything else can be added as a custom tag.
 export function tagGroups(a, b) {
   return [
     {
       label: "Acts",
-      tags: [
-        `oral on ${a}`, `oral on ${b}`, "69", "hands", "penetration", "anal",
-        "toys", "vibrator", "mutual masturbation", "edging", "rimming",
+      tags: [`oral on ${a}`, `oral on ${b}`, "penetration", "hands", "toys", "69"],
+      more: [
+        "anal", "vibrator", "mutual masturbation", "edging", "rimming",
         "dirty talk", "roleplay", "restraints", "spanking", "massage",
       ],
     },
     {
       label: "Positions",
-      tags: [
-        "missionary", `${a} on top`, `${b} on top`, "from behind", "spooning",
-        "standing", "sitting", "prone", "legs up", "edge of the bed",
-      ],
+      tags: ["missionary", `${a} on top`, `${b} on top`, "from behind", "spooning"],
+      more: ["standing", "sitting", "prone", "legs up", "edge of the bed"],
     },
     {
       label: "Setting",
-      tags: [
-        "bed", "shower", "couch", "kitchen", "car", "outdoors", "hotel",
-        "morning", "middle of the night", "quickie", "all-nighter",
-      ],
+      tags: ["bed", "shower", "couch", "car", "hotel"],
+      more: ["kitchen", "outdoors", "morning", "middle of the night", "quickie", "all-nighter"],
     },
     {
       label: "Mood",
-      tags: [
-        "tender", "rough", "playful", "lazy", "intense", "makeup sex",
-        "celebratory", "tipsy", "spontaneous", "planned",
-      ],
+      tags: ["tender", "rough", "playful", "lazy", "intense"],
+      more: ["spontaneous", "planned", "makeup sex", "celebratory", "tipsy"],
     },
     {
       label: "Extras",
-      tags: ["lube", "condom", "lingerie", "mirror", "blindfold", "music", "candles"],
+      tags: ["lube", "condom", "lingerie", "blindfold"],
+      more: ["mirror", "music", "candles"],
     },
   ];
 }
+
+export const allTags = (g) => [...g.tags, ...(g.more || [])];
 
 export const SUBRATINGS = [
   { id: "chemistry", label: "Chemistry" },
@@ -76,6 +74,15 @@ export const FINISHED = [
 ];
 
 export const WANT_KINDS = ["position", "act", "toy", "place", "scenario", "other"];
+
+export const WISH_KINDS = ["toy", "lingerie", "outfit", "accessory", "other"];
+
+export const REQUEST_STATUS = [
+  { id: "open", label: "Open" },
+  { id: "in-progress", label: "In progress" },
+  { id: "done", label: "Done" },
+  { id: "wont", label: "Won't do" },
+];
 
 export const INTEREST = [
   { id: "yes", label: "Yes" },
